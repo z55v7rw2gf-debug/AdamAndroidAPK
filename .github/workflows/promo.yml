@@ -22,15 +22,7 @@ jobs:
         run: |
           sudo apt-get update
           sudo apt-get install -y librsvg2-bin ffmpeg fonts-dejavu-core espeak-ng python3-pip
-          pip install --break-system-packages --quiet pillow edge-tts
-
-      - name: Install Piper voice
-        run: |
-          pip install --break-system-packages --quiet https://github.com/OHF-Voice/piper1-gpl/releases/download/v1.9.2/piper_tts-1.9.2-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl
-          mkdir -p promo/piper
-          python3 -m piper_tts.download_voices --data-dir promo/piper ru_RU-irina-medium \
-            || python3 -m piper_tts.download_voices ru_RU-irina-medium --data-dir promo/piper
-          ls -la promo/piper
+          pip install --break-system-packages --quiet pillow gTTS
 
       - name: Render cover
         run: |

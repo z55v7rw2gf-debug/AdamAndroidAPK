@@ -25,11 +25,9 @@ SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-# Мягкий дикторский голос — локальный нейроголос Piper (Ирина);
-# запасные — edge-tts (Дмитрий) и espeak-ng.
-PIPER_DIR = os.path.join(REPO, "promo", "piper")
-PIPER_VOICE = "ru_RU-irina-medium"
-PIPER_MODEL = os.path.join(PIPER_DIR, PIPER_VOICE + ".onnx")
+# Мягкий дикторский голос — бесплатный нейросетевой голос Google (русский),
+# без регистрации и ключей. Запасные — edge-tts (Дмитрий) и espeak-ng.
+GOOGLE_LANG = "ru"
 EDGE_VOICE = ("ru-RU-DmitryNeural", "-10%", "-3Hz")
 
 SCENES = [
@@ -265,35 +263,18 @@ def feature_scene(scene):
     return im
 
 
-def synth_piper(text, out_wav):
-    if not os.path.exists(PIPER_MODEL):
-        print("piper: нет модели голоса")
-        return False
+def synth_google(text, out_mp3):
     try:
-        result = subprocess.run(
-            [
-                sys.executable, "-m", "piper_tts",
-                "-m", PIPER_VOICE,
-                "-f", out_wav,
-                "--data-dir", PIPER_DIR,
-                "--sentence-silence", "0.35",
-                "--volume", "0.95",
-            ],
-            input=text + "\n",
-            text=True,
-            timeout=180,
-            capture_output=True,
-        )
-        ok = (
-            result.returncode == 0
-            and os.path.exists(out_wav)
-            and os.path.getsize(out_wav) > 6000
-        )
+        from gtts import gTTS
+
+        tts = gTTS(text=text, lang=GOOGLE_LANG, slow=False)
+        tts.save(out_mp3)
+        ok = os.path.exists(out_mp3) and os.path.getsize(out_mp3) > 4000
         if not ok:
-            print(f"piper fail (код {result.returncode}): {(result.stderr or '')[-400:]}")
+            print("google tts: пустой файл")
         return ok
     except Exception as error:
-        print(f"piper error: {error}")
+        print(f"google tts error: {error}")
         return False
 
 
@@ -325,12 +306,11 @@ def make_audio(text, index, state):
     source = None
     used_voice = None
 
-    if not state["piper_dead"] and synth_piper(text, raw_wav):
-        source = raw_wav
-        used_voice = "piper-irina"
-    else:
-        if os.path.exists(raw_wav) and not os.path.exists(PIPER_MODEL):
-            os.remove(raw_wav)
+    if synth_google(text, raw_mp3):
+        source = raw_mp3
+        used_voice = "google-ru"
+    elif os.path.exists(raw_mp3):
+        os.remove(raw_mp3)
 
     if source is None and not state["edge_dead"] and shutil.which("edge-tts"):
         if synth_edge(text, raw_mp3):
@@ -421,7 +401,7 @@ def main():
 
     segments = []
     audios = []
-    state = {"piper_dead": False, "edge_dead": False}
+    state = {"edge_dead": False}
     for i, (scene, scene_path) in enumerate(zip(SCENES, scenes), start=1):
         audio = make_audio(scene["voice"], i, state)
         seg, dur = make_segment(scene_path, audio, i)
