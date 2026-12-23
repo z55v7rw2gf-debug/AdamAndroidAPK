@@ -312,10 +312,16 @@ def make_audio(text, index, state):
     raw_wav = os.path.join(OUT, f"voice_{index}.raw.wav")
     mp3 = os.path.join(OUT, f"voice_{index}.mp3")
 
+    preset = os.path.join(REPO, "promo", "audio", f"voice_{index}.mp3")
+
     source = None
     used_voice = None
 
-    if not state["wavespeed_dead"]:
+    if os.path.exists(preset) and os.path.getsize(preset) > 4000:
+        source = preset
+        used_voice = "elevenlabs-nikolay"
+
+    if source is None and not state["wavespeed_dead"]:
         voice = synth_wavespeed(text, raw_mp3)
         if voice:
             source = raw_mp3
