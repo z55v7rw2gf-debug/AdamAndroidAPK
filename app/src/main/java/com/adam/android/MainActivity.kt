@@ -231,6 +231,7 @@ fun AdamApp() {
     var showIntro by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
     var showFavorites by remember { mutableStateOf(false) }
+    var showAbout by remember { mutableStateOf(false) }
     var favorites by remember {
         mutableStateOf(
             prefs.getStringSet("favorite_hadiths", emptySet())
@@ -341,6 +342,10 @@ fun AdamApp() {
                 onOpenDonate = {
                     showSettings = false
                     tab = 3
+                },
+                onOpenAbout = {
+                    showSettings = false
+                    showAbout = true
                 }
             )
         }
@@ -351,6 +356,10 @@ fun AdamApp() {
                 onToggleFavorite = { toggleFavorite(it) },
                 onClose = { showFavorites = false }
             )
+        }
+
+        if (showAbout) {
+            AboutScreen(onClose = { showAbout = false })
         }
     }
 
@@ -746,7 +755,8 @@ private fun SettingsScreen(
     onOpenAllHadiths: () -> Unit,
     onOpenFavorites: () -> Unit,
     onOpenTasbih: () -> Unit,
-    onOpenDonate: () -> Unit
+    onOpenDonate: () -> Unit,
+    onOpenAbout: () -> Unit
 ) {
     val context = LocalContext.current
 
@@ -827,7 +837,7 @@ private fun SettingsScreen(
 
         SettingsSectionLabel("О ПРИЛОЖЕНИИ")
         SettingsGroup {
-            SettingsRow("☪", "Адам для Android", "Версия 1.8", {})
+            SettingsRow("☪", "О Адаме", "Версия и изменения", onOpenAbout)
         }
 
         Spacer(Modifier.height(24.dp))
@@ -1186,6 +1196,211 @@ private fun SponsorsSection() {
                 color = AdamText.copy(alpha = 0.6f),
                 fontSize = 12.sp
             )
+        }
+    }
+}
+
+@Composable
+private fun AboutScreen(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val sponsors = rememberSponsors()
+    val version = remember {
+        runCatching {
+            context.packageManager.getPackageInfo(context.packageName, 0).versionName
+        }.getOrNull() ?: "1.9"
+    }
+    var showFeatures by remember { mutableStateOf(false) }
+    var showChanges by remember { mutableStateOf(false) }
+
+    val features = listOf(
+        "Время намаза и обратный отсчёт",
+        "Хадисы и избранное",
+        "Тасбих",
+        "Поддержка через СБП",
+        "Спонсоры",
+        "Настройки"
+    )
+    val changes = listOf(
+        "Раздел «Спонсоры» на экране «Поддержать»",
+        "Ссылки Instagram и WhatsApp",
+        "Экран «Поддержать» без номера СБП",
+        "Настройки и избранное",
+        "Интро при запуске",
+        "Новая иконка"
+    )
+    val sponsorNames = sponsors
+        .map { it.name }
+        .filter { it.isNotBlank() }
+        .joinToString(", ")
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AdamBackground)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 22.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "‹",
+                color = Gold,
+                fontSize = 28.sp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onClose() }
+                    .padding(horizontal = 8.dp)
+            )
+            Text(
+                "О Адаме",
+                color = AdamText,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                "Готово",
+                color = Gold,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { onClose() }
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(AdamPanel)
+                .padding(18.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("☪", color = Gold, fontSize = 44.sp)
+            Spacer(Modifier.height(8.dp))
+            Text("Адам", color = AdamText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(4.dp))
+            Text("Версия $version", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(10.dp))
+            Text(
+                text = "Адам — мусульманский помощник: намаз, хадисы, тасбих, поддержка и спонсоры.",
+                color = AdamText.copy(alpha = 0.75f),
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(AdamPanel)
+        ) {
+            AboutDisclosureRow("Что умеет", showFeatures) { showFeatures = !showFeatures }
+            if (showFeatures) {
+                AboutBulletList(features)
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp)
+                    .height(1.dp)
+                    .background(AdamText.copy(alpha = 0.08f))
+            )
+            AboutDisclosureRow("Список изменений", showChanges) { showChanges = !showChanges }
+            if (showChanges) {
+                AboutBulletList(changes)
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(AdamPanel)
+                .padding(16.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                "СПАСИБО СПОНСОРАМ",
+                color = Gold,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.2.sp
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = if (sponsorNames.isEmpty()) {
+                    "Спасибо всем, кто поддерживает Адама!"
+                } else {
+                    sponsorNames
+                },
+                color = AdamText,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.SemiBold,
+                textAlign = TextAlign.Center
+            )
+        }
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun AboutDisclosureRow(title: String, open: Boolean, onClick: () -> Unit) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            title,
+            color = AdamText,
+            fontSize = 15.sp,
+            fontWeight = FontWeight.SemiBold,
+            modifier = Modifier.weight(1f)
+        )
+        Text(
+            if (open) "⌄" else "›",
+            color = AdamText.copy(alpha = 0.6f),
+            fontSize = 18.sp
+        )
+    }
+}
+
+@Composable
+private fun AboutBulletList(items: List<String>) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp)
+            .padding(bottom = 14.dp)
+    ) {
+        items.forEach { item ->
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 3.dp)
+            ) {
+                Text("•", color = Gold, fontSize = 13.sp)
+                Spacer(Modifier.width(8.dp))
+                Text(item, color = AdamText.copy(alpha = 0.8f), fontSize = 12.sp)
+            }
         }
     }
 }
