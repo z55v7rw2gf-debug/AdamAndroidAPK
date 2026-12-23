@@ -11,6 +11,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -58,6 +59,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
@@ -86,6 +88,11 @@ val AdamText = Color(0xFFF4F1EA)
 object AdamDonation {
     // Ссылка СБП из приложения банка. Замените на свою.
     const val sbpLink = "https://qr.nspk.ru/REPLACE_ME"
+}
+
+object AdamSocial {
+    const val instagram = "https://www.instagram.com/zeytun_ing?bqrl=MXQ5Zno5cXluZXpmOA=="
+    const val whatsapp = "https://wa.me/9060033000"
 }
 
 // MARK: - Data
@@ -703,6 +710,14 @@ private fun SettingsScreen(
     onOpenTasbih: () -> Unit,
     onOpenDonate: () -> Unit
 ) {
+    val context = LocalContext.current
+
+    fun openUrl(url: String) {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -772,9 +787,24 @@ private fun SettingsScreen(
             SettingsRow("♡", "Поддержать Адама", "Пожертвование через СБП", onOpenDonate)
         }
 
+        SettingsSectionLabel("СВЯЗАТЬСЯ")
+        SettingsGroup {
+            SettingsSocialRow(
+                title = "Instagram",
+                subtitle = "@zeytun_ing",
+                icon = R.drawable.ic_instagram
+            ) { openUrl(AdamSocial.instagram) }
+            SettingsDivider()
+            SettingsSocialRow(
+                title = "WhatsApp",
+                subtitle = "+7 906 003-30-00",
+                icon = R.drawable.ic_whatsapp
+            ) { openUrl(AdamSocial.whatsapp) }
+        }
+
         SettingsSectionLabel("О ПРИЛОЖЕНИИ")
         SettingsGroup {
-            SettingsRow("☪", "Адам для Android", "Версия 1.6", {})
+            SettingsRow("☪", "Адам для Android", "Версия 1.7", {})
         }
 
         Spacer(Modifier.height(24.dp))
@@ -801,6 +831,45 @@ private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
             .clip(RoundedCornerShape(18.dp))
             .background(AdamPanel),
         content = content
+    )
+}
+
+@Composable
+private fun SettingsSocialRow(
+    title: String,
+    subtitle: String,
+    icon: Int,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Image(
+            painter = painterResource(id = icon),
+            contentDescription = title,
+            modifier = Modifier.size(34.dp)
+        )
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = AdamText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = AdamText.copy(alpha = 0.55f), fontSize = 11.sp)
+        }
+        Text("↗", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+    }
+}
+
+@Composable
+private fun SettingsDivider() {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp)
+            .height(1.dp)
+            .background(AdamText.copy(alpha = 0.08f))
     )
 }
 
