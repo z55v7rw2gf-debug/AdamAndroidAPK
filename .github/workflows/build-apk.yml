@@ -40,6 +40,12 @@ jobs:
       - name: Rename APK
         run: cp app/build/outputs/apk/release/app-release.apk Adam.apk
 
+      - name: Make reel cover
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin
+          rsvg-convert --width 1080 --height 1920 cover.svg -o Adam-Cover.png
+
       - name: Publish APK release
         uses: softprops/action-gh-release@v2
         with:
@@ -47,7 +53,9 @@ jobs:
           name: Adam APK ${{ github.run_number }}
           make_latest: true
           overwrite_files: true
-          files: Adam.apk
+          files: |
+            Adam.apk
+            Adam-Cover.png
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
@@ -62,5 +70,15 @@ jobs:
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
             git add app/release.keystore
             git commit -m "Add release signing keystore [skip ci]"
+            git push origin HEAD:main
+          fi
+
+      - name: Save reel cover
+        run: |
+          git add Adam-Cover.png
+          if ! git diff --cached --quiet; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git commit -m "Update reel cover [skip ci]"
             git push origin HEAD:main
           fi
