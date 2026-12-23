@@ -4,24 +4,15 @@
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <!-- Золотая звезда-орнамент -->
-    <group android:translateX="24" android:translateY="24">
-        <path
-            android:fillColor="#00000000"
-            android:strokeColor="#E9C375"
-            android:strokeWidth="4"
-            android:pathData="M30,2 L38.6,10.6 L30,19.2 L21.4,10.6 Z" />
-        <path
-            android:fillColor="#00000000"
-            android:strokeColor="#E9C375"
-            android:strokeWidth="4"
-            android:pathData="M10.6,21.4 L19.2,30 L10.6,38.6 L2,30 Z" />
-        <path
-            android:fillColor="#E9C375"
-            android:pathData="M30,15 L34.5,24 L44,25.5 L37,32 L39,41.5 L30,37 L21,41.5 L23,32 L16,25.5 L25.5,24 Z" />
-        <!-- Полумесяц -->
-        <path
-            android:fillColor="#E9C375"
-            android:pathData="M14,22 A14,14 0 1,0 22,14 A11,11 0 1,1 14,22 Z" />
-    </group>
+    <!-- Полумесяц -->
+    <path
+        android:fillColor="#E9C375"
+        android:pathData="M48,26 A28,28 0 1,0 48,82 A28,28 0 1,0 48,26 Z" />
+    <path
+        android:fillColor="#0C3B2A"
+        android:pathData="M59,26 A24,24 0 1,0 59,74 A24,24 0 1,0 59,26 Z" />
+    <!-- Восьмиконечная звезда -->
+    <path
+        android:fillColor="#E9C375"
+        android:pathData="M72,38 L73.53,44.30 L79.07,40.93 L75.70,46.47 L82,48 L75.70,49.53 L79.07,55.07 L73.53,51.70 L72,58 L70.47,51.70 L64.93,55.07 L68.30,49.53 L62,48 L68.30,46.47 L64.93,40.93 L70.47,44.30 Z" />
 </vector>

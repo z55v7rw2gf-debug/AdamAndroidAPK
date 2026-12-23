@@ -779,7 +779,7 @@ private fun SettingsScreen(
 
         SettingsSectionLabel("О ПРИЛОЖЕНИИ")
         SettingsGroup {
-            SettingsRow("☪", "Адам для Android", "Версия 1.4", {})
+            SettingsRow("☪", "Адам для Android", "Версия 1.5", {})
         }
 
         Spacer(Modifier.height(24.dp))
