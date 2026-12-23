@@ -24,11 +24,13 @@ SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-# Мягкий дикторский голос: женский «диктор» Светлана, запасной — Дмитрий.
-VOICES = [
-    ("ru-RU-SvetlanaNeural", "-10%", "-1Hz"),
-    ("ru-RU-DmitryNeural", "-12%", "-4Hz"),
-]
+# Мягкий дикторский голос — локальный нейроголос Piper (Ирина);
+# запасные — edge-tts (Дмитрий) и espeak-ng.
+PIPER_DIR = os.path.join(REPO, "promo", "piper")
+PIPER_BIN = os.path.join(PIPER_DIR, "piper")
+PIPER_MODEL = os.path.join(PIPER_DIR, "ru_RU-irina-medium.onnx")
+PIPER_CONFIG = PIPER_MODEL + ".json"
+EDGE_VOICE = ("ru-RU-DmitryNeural", "-10%", "-3Hz")
 
 SCENES = [
     {
@@ -263,14 +265,41 @@ def feature_scene(scene):
     return im
 
 
-def synth_edge(text, voice, rate, pitch, out_mp3):
+def synth_piper(text, out_wav):
+    if not (os.path.exists(PIPER_BIN) and os.path.exists(PIPER_MODEL)):
+        return False
     try:
         result = subprocess.run(
             [
-                "edge-tts", "--voice", voice, f"--rate={rate}", f"--pitch={pitch}",
+                PIPER_BIN, "--model", PIPER_MODEL, "--config", PIPER_CONFIG,
+                "--output_file", out_wav,
+                "--length_scale", "1.08", "--sentence_silence", "0.35",
+            ],
+            input=text + "\n",
+            text=True,
+            cwd=PIPER_DIR,
+            timeout=120,
+            capture_output=True,
+        )
+        return (
+            result.returncode == 0
+            and os.path.exists(out_wav)
+            and os.path.getsize(out_wav) > 6000
+        )
+    except Exception:
+        return False
+
+
+def synth_edge(text, out_mp3):
+    try:
+        result = subprocess.run(
+            [
+                "edge-tts", "--voice", EDGE_VOICE[0],
+                f"--rate={EDGE_VOICE[1]}", f"--pitch={EDGE_VOICE[2]}",
                 "--text", text, "--write-media", out_mp3,
             ],
             timeout=40,
+            capture_output=True,
         )
         return (
             result.returncode == 0
@@ -289,21 +318,21 @@ def make_audio(text, index, state):
     source = None
     used_voice = None
 
-    if state["voice"] != "espeak" and shutil.which("edge-tts"):
-        candidates = [state["voice"]] if state["voice"] else VOICES
-        for candidate in candidates:
-            for _ in range(2):
-                if synth_edge(text, *candidate, raw_mp3):
-                    state["voice"] = candidate
-                    source = raw_mp3
-                    used_voice = candidate[0]
-                    break
-                time.sleep(1.5)
-            if source:
-                break
-        if source is None and state["voice"] is None:
-            # Сервис edge-tts не ответил с первого раза — дальше не дёргаем его.
-            state["voice"] = "espeak"
+    if not state["piper_dead"] and synth_piper(text, raw_wav):
+        source = raw_wav
+        used_voice = "piper-irina"
+    else:
+        if os.path.exists(raw_wav):
+            os.remove(raw_wav)
+        if os.path.exists(PIPER_BIN):
+            state["piper_dead"] = True
+
+    if source is None and not state["edge_dead"] and shutil.which("edge-tts"):
+        if synth_edge(text, raw_mp3):
+            source = raw_mp3
+            used_voice = EDGE_VOICE[0]
+        else:
+            state["edge_dead"] = True
 
     if source is None:
         subprocess.run(
@@ -386,14 +415,14 @@ def main():
 
     segments = []
     audios = []
-    state = {"voice": None}
+    state = {"piper_dead": False, "edge_dead": False}
     for i, (scene, scene_path) in enumerate(zip(SCENES, scenes), start=1):
         audio = make_audio(scene["voice"], i, state)
         seg, dur = make_segment(scene_path, audio, i)
         segments.append(seg)
         audios.append(audio)
         print(f"Сцена {i}: {dur:.1f} с")
-        time.sleep(0.7)
+        time.sleep(0.4)
 
     video_list = os.path.join(OUT, "video_list.txt")
     with open(video_list, "w", encoding="utf-8") as f:
