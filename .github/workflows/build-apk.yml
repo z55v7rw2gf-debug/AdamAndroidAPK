@@ -34,9 +34,6 @@ jobs:
             keytool -genkeypair -keystore app/release.keystore -alias adam -keypass adamadam -storepass adamadam -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Adam, OU=Adam, O=Adam, L=Nazran, S=Ingushetia, C=RU"
           fi
 
-      - name: Make adhan sound
-        run: python3 tools/make_adhan.py
-
       - name: Build release APK
         run: gradle assembleRelease --no-daemon
 

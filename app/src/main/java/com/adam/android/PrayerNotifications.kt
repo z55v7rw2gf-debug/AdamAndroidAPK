@@ -20,13 +20,18 @@ object PrayerNotifications {
     private const val PREFS = "adam"
     const val KEY_ENABLED = "prayer_notifications"
     const val KEY_ADHAN = "adhan_enabled"
-    const val KEY_SOUND = "adhan_sound"
+    const val KEY_DUA = "dua_after_adhan"
     private const val KEY_SCHEDULE = "prayer_schedule_json"
     private const val CHANNEL_DEFAULT = "prayer_default"
-    private const val CHANNEL_ADHAN_PREFIX = "prayer_adhan_"
+    private const val CHANNEL_ADHAN = "prayer_adhan_real"
+    private const val CHANNEL_DUA = "prayer_dua"
     private const val ACTION_PRAYER = "com.adam.android.PRAYER_TIME"
+    const val ACTION_DUA = "com.adam.android.DUA_AFTER_ADHAN"
     private const val REQUEST_BASE = 4100
+    private const val REQUEST_DUA_BASE = 4600
     private const val MAX_SLOTS = 200
+    private const val ADHAN_DURATION_MS = 241_000L
+    private const val DUA_DELAY_MS = ADHAN_DURATION_MS + 1500L
 
     private data class SavedPrayer(val time: Long, val name: String, val city: String)
 
@@ -38,21 +43,15 @@ object PrayerNotifications {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(KEY_ADHAN, true)
 
-    fun adhanSound(context: Context): Int =
+    fun duaEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-            .getInt(KEY_SOUND, 1).coerceIn(1, 3)
+            .getBoolean(KEY_DUA, false)
 
-    fun adhanResId(sound: Int): Int = when (sound) {
-        2 -> R.raw.adhan_2
-        3 -> R.raw.adhan_3
-        else -> R.raw.adhan_1
-    }
-
-    fun adhanSoundTitle(sound: Int): String = when (sound) {
-        2 -> "Раст"
-        3 -> "Короткий"
-        else -> "Хиджаз"
-    }
+    private fun notificationAudioAttributes(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+            .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+            .build()
 
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
@@ -64,26 +63,38 @@ object PrayerNotifications {
             description = "Напоминания о времени намаза"
             enableVibration(true)
         }
-        manager.createNotificationChannel(plain)
-        manager.deleteNotificationChannel("prayer_adhan")
-        for (sound in 1..3) {
-            val channel = NotificationChannel(
-                CHANNEL_ADHAN_PREFIX + sound,
-                "Азан · ${adhanSoundTitle(sound)}",
-                NotificationManager.IMPORTANCE_HIGH
-            ).apply {
-                description = "Уведомления о намазе со звуком азана (вариант ${adhanSoundTitle(sound)})"
-                enableVibration(true)
-                setSound(
-                    Uri.parse("android.resource://${context.packageName}/${adhanResId(sound)}"),
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build()
-                )
-            }
-            manager.createNotificationChannel(channel)
+        val adhan = NotificationChannel(
+            CHANNEL_ADHAN,
+            "Азан",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Уведомления о намазе со звуком азана"
+            enableVibration(true)
+            setSound(
+                Uri.parse("android.resource://${context.packageName}/${R.raw.adhan}"),
+                notificationAudioAttributes()
+            )
         }
+        val dua = NotificationChannel(
+            CHANNEL_DUA,
+            "Дуа после азана",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Звук дуа после азана"
+            enableVibration(false)
+            setSound(
+                Uri.parse("android.resource://${context.packageName}/${R.raw.dua_after_adhan}"),
+                notificationAudioAttributes()
+            )
+        }
+        manager.createNotificationChannel(plain)
+        manager.createNotificationChannel(adhan)
+        manager.createNotificationChannel(dua)
+
+        manager.deleteNotificationChannel("prayer_adhan")
+        manager.deleteNotificationChannel("prayer_adhan_1")
+        manager.deleteNotificationChannel("prayer_adhan_2")
+        manager.deleteNotificationChannel("prayer_adhan_3")
     }
 
     fun saveSchedule(context: Context, cityName: String, times: List<PrayerTime>) {
@@ -121,15 +132,12 @@ object PrayerNotifications {
         }.getOrDefault(emptyList())
     }
 
-    fun reschedule(context: Context) {
-        ensureChannels(context)
-        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
-
+    private fun cancelAlarms(context: Context, alarmManager: AlarmManager, action: String, base: Int) {
         for (index in 0 until MAX_SLOTS) {
             val pending = PendingIntent.getBroadcast(
                 context,
-                REQUEST_BASE + index,
-                Intent(context, PrayerAlarmReceiver::class.java).setAction(ACTION_PRAYER),
+                base + index,
+                Intent(context, PrayerAlarmReceiver::class.java).setAction(action),
                 PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
             )
             if (pending != null) {
@@ -137,16 +145,38 @@ object PrayerNotifications {
                 pending.cancel()
             }
         }
+    }
+
+    private fun scheduleAlarm(
+        alarmManager: AlarmManager,
+        exactAllowed: Boolean,
+        triggerAt: Long,
+        pending: PendingIntent
+    ) {
+        if (exactAllowed) {
+            alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        } else {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pending)
+        }
+    }
+
+    fun reschedule(context: Context) {
+        ensureChannels(context)
+        val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
+        cancelAlarms(context, alarmManager, ACTION_PRAYER, REQUEST_BASE)
+        cancelAlarms(context, alarmManager, ACTION_DUA, REQUEST_DUA_BASE)
 
         if (!notificationsEnabled(context)) return
 
         val now = System.currentTimeMillis()
         val exactAllowed = Build.VERSION.SDK_INT < Build.VERSION_CODES.S ||
             alarmManager.canScheduleExactAlarms()
+        val withDua = adhanEnabled(context) && duaEnabled(context)
         var slot = 0
         for (prayer in loadSaved(context)) {
             if (prayer.time <= now) continue
             if (slot >= MAX_SLOTS) break
+
             val intent = Intent(context, PrayerAlarmReceiver::class.java).apply {
                 action = ACTION_PRAYER
                 putExtra("name", prayer.name)
@@ -158,10 +188,21 @@ object PrayerNotifications {
                 intent,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            if (exactAllowed) {
-                alarmManager.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, prayer.time, pending)
-            } else {
-                alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, prayer.time, pending)
+            scheduleAlarm(alarmManager, exactAllowed, prayer.time, pending)
+
+            if (withDua) {
+                val duaIntent = Intent(context, PrayerAlarmReceiver::class.java).apply {
+                    action = ACTION_DUA
+                    putExtra("name", prayer.name)
+                    putExtra("city", prayer.city)
+                }
+                val duaPending = PendingIntent.getBroadcast(
+                    context,
+                    REQUEST_DUA_BASE + slot,
+                    duaIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                scheduleAlarm(alarmManager, exactAllowed, prayer.time + DUA_DELAY_MS, duaPending)
             }
             slot++
         }
@@ -169,26 +210,7 @@ object PrayerNotifications {
 
     fun showPrayerNotification(context: Context, name: String, city: String) {
         if (!notificationsEnabled(context)) return
-        if (Build.VERSION.SDK_INT >= 33 &&
-            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
-            PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
-        ensureChannels(context)
-        val channel = if (adhanEnabled(context)) {
-            CHANNEL_ADHAN_PREFIX + adhanSound(context)
-        } else {
-            CHANNEL_DEFAULT
-        }
-        val contentIntent = PendingIntent.getActivity(
-            context,
-            0,
-            Intent(context, MainActivity::class.java).apply {
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
-            },
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-        )
+        val channel = if (adhanEnabled(context)) CHANNEL_ADHAN else CHANNEL_DEFAULT
         val text = buildString {
             append("Наступило время намаза «")
             append(name)
@@ -198,9 +220,42 @@ object PrayerNotifications {
                 append(city)
             }
         }
+        post(context, channel, "Время намаза", text, name.hashCode())
+    }
+
+    fun showDuaNotification(context: Context, name: String, city: String) {
+        if (!notificationsEnabled(context) || !adhanEnabled(context) || !duaEnabled(context)) return
+        val text = buildString {
+            append("Дуа после намаза «")
+            append(name)
+            append("»")
+            if (city.isNotBlank()) {
+                append(" · ")
+                append(city)
+            }
+        }
+        post(context, CHANNEL_DUA, "Дуа после азана", text, name.hashCode() + 1000)
+    }
+
+    private fun post(context: Context, channel: String, title: String, text: String, id: Int) {
+        if (Build.VERSION.SDK_INT >= 33 &&
+            context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
+        ensureChannels(context)
+        val contentIntent = PendingIntent.getActivity(
+            context,
+            0,
+            Intent(context, MainActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notification = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_adam)
-            .setContentTitle("Время намаза")
+            .setContentTitle(title)
             .setContentText(text)
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
@@ -208,7 +263,7 @@ object PrayerNotifications {
             .setContentIntent(contentIntent)
             .build()
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        manager.notify(name.hashCode(), notification)
+        manager.notify(id, notification)
     }
 }
 
@@ -216,7 +271,12 @@ class PrayerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
         val name = intent?.getStringExtra("name") ?: return
         val city = intent.getStringExtra("city") ?: ""
-        PrayerNotifications.showPrayerNotification(context, name, city)
+        when (intent.action) {
+            PrayerNotifications.ACTION_DUA ->
+                PrayerNotifications.showDuaNotification(context, name, city)
+            else ->
+                PrayerNotifications.showPrayerNotification(context, name, city)
+        }
         PrayerNotifications.reschedule(context)
     }
 }

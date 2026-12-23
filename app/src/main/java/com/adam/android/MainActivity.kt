@@ -1175,8 +1175,8 @@ private fun SettingsScreen(
     var adhanEnabled by remember {
         mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_ADHAN, true))
     }
-    var adhanSound by remember {
-        mutableStateOf(PrayerNotifications.adhanSound(context))
+    var duaEnabled by remember {
+        mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_DUA, false))
     }
 
     fun openUrl(url: String) {
@@ -1249,64 +1249,35 @@ private fun SettingsScreen(
             SettingsSwitchRow(
                 emoji = "🕌",
                 title = "Азан в момент намаза",
-                subtitle = "Короткий азан вместе с уведомлением",
+                subtitle = "Настоящий азан вместе с уведомлением",
                 checked = adhanEnabled
             ) { enabled ->
                 adhanEnabled = enabled
                 prefs.edit().putBoolean(PrayerNotifications.KEY_ADHAN, enabled).apply()
+                PrayerNotifications.reschedule(context)
             }
             SettingsDivider()
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                Text(
-                    "Звук азана",
-                    color = AdamText,
-                    fontSize = 15.sp,
-                    fontWeight = FontWeight.SemiBold
-                )
-                Spacer(Modifier.height(4.dp))
-                for (sound in 1..3) {
-                    val selected = adhanSound == sound
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
-                            .clickable {
-                                adhanSound = sound
-                                prefs.edit().putInt(PrayerNotifications.KEY_SOUND, sound).apply()
-                            }
-                            .padding(horizontal = 6.dp, vertical = 9.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            "Вариант $sound · ${PrayerNotifications.adhanSoundTitle(sound)}",
-                            color = if (selected) Gold else AdamText.copy(alpha = 0.85f),
-                            fontSize = 14.sp,
-                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                            modifier = Modifier.weight(1f)
-                        )
-                        if (selected) {
-                            Text("✓", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
-                        }
-                    }
-                }
-                Spacer(Modifier.height(4.dp))
-                Text(
-                    "▶ Послушать",
-                    color = Gold,
-                    fontSize = 13.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .clickable {
-                            playAdhanPreview(context, PrayerNotifications.adhanResId(adhanSound))
-                        }
-                        .padding(horizontal = 10.dp, vertical = 6.dp)
-                )
+            SettingsSwitchRow(
+                emoji = "🤲",
+                title = "Дуа после азана",
+                subtitle = "Читать дуа после азана",
+                checked = duaEnabled
+            ) { enabled ->
+                duaEnabled = enabled
+                prefs.edit().putBoolean(PrayerNotifications.KEY_DUA, enabled).apply()
+                PrayerNotifications.reschedule(context)
             }
+            SettingsDivider()
+            Text(
+                "▶ Послушать азан",
+                color = Gold,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { playAdhanPreview(context, R.raw.adhan) }
+                    .padding(horizontal = 14.dp, vertical = 12.dp)
+            )
         }
 
         SettingsSectionLabel("ХАДИСЫ")
@@ -1812,7 +1783,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Время намаза и обратный отсчёт",
         "Время намаза без интернета",
         "Уведомления о намазе и азан",
-        "Три варианта звука азана",
+        "Настоящий азан и дуа после него",
         "Хадисы и избранное",
         "Дуа из Корана и сунны",
         "Тасбих",
@@ -1821,7 +1792,8 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
-        "Время намаза без интернета и 3 варианта азана",
+        "Настоящий азан и дуа после азана",
+        "Время намаза без интернета",
         "Уведомления о намазе и звук азана",
         "Вкладка «Дуа» в нижней панели",
         "Раздел «Спонсоры» на экране «Поддержать»",
