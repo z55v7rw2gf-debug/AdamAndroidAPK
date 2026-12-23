@@ -1,12 +1,9 @@
 package com.adam.android
 
-import android.content.ClipData
-import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
@@ -89,8 +86,6 @@ val AdamText = Color(0xFFF4F1EA)
 object AdamDonation {
     // Ссылка СБП из приложения банка. Замените на свою.
     const val sbpLink = "https://qr.nspk.ru/REPLACE_ME"
-    // Телефон для перевода по СБП.
-    const val sbpPhone = "+7 900 000-00-00"
 }
 
 // MARK: - Data
@@ -779,7 +774,7 @@ private fun SettingsScreen(
 
         SettingsSectionLabel("О ПРИЛОЖЕНИИ")
         SettingsGroup {
-            SettingsRow("☪", "Адам для Android", "Версия 1.5", {})
+            SettingsRow("☪", "Адам для Android", "Версия 1.6", {})
         }
 
         Spacer(Modifier.height(24.dp))
@@ -942,7 +937,6 @@ private fun TasbihTab(modifier: Modifier) {
 @Composable
 private fun DonateTab(modifier: Modifier) {
     val context = LocalContext.current
-    var copied by remember { mutableStateOf(false) }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -985,33 +979,8 @@ private fun DonateTab(modifier: Modifier) {
 
         Spacer(Modifier.height(20.dp))
 
-        Text("Телефон для СБП:", color = AdamText.copy(alpha = 0.6f), fontSize = 12.sp)
-        Spacer(Modifier.height(8.dp))
-
-        Button(
-            onClick = {
-                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                clipboard.setPrimaryClip(ClipData.newPlainText("СБП", AdamDonation.sbpPhone))
-                copied = true
-                Toast.makeText(context, "Скопировано", Toast.LENGTH_SHORT).show()
-            },
-            shape = RoundedCornerShape(50),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = AdamPanel,
-                contentColor = if (copied) Gold else AdamText
-            ),
-            modifier = Modifier.fillMaxWidth()
-        ) {
-            Text(
-                text = if (copied) "Скопировано" else AdamDonation.sbpPhone,
-                fontWeight = FontWeight.SemiBold
-            )
-        }
-
-        Spacer(Modifier.height(12.dp))
-
         Text(
-            text = "В приложении банка выберите перевод по СБП на этот номер.",
+            text = "В приложении банка выберите перевод по СБП.",
             color = AdamText.copy(alpha = 0.6f),
             fontSize = 12.sp,
             textAlign = TextAlign.Center
