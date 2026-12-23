@@ -22,7 +22,14 @@ MUTED = (150, 152, 143)
 SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
-VOICE = "ru-RU-DmitryNeural"
+
+# Мягкий дикторский голос: сначала женский «диктор» Светлана, затем запасные.
+VOICES = [
+    ("ru-RU-SvetlanaNeural", "-9%", "-2Hz"),
+    ("ru-RU-DariyaNeural", "-9%", "-2Hz"),
+    ("ru-RU-DmitryNeural", "-11%", "-3Hz"),
+]
+VOICE = VOICES[0][0]
 
 SCENES = [
     {
@@ -263,27 +270,38 @@ def make_audio(text, index):
     mp3 = os.path.join(OUT, f"voice_{index}.mp3")
 
     source = None
+    used_voice = None
     if shutil.which("edge-tts"):
-        result = subprocess.run(
-            [
-                "edge-tts", "--voice", VOICE, "--rate=-5%",
-                "--text", text, "--write-media", raw_mp3,
-            ]
-        )
-        if result.returncode == 0 and os.path.exists(raw_mp3) and os.path.getsize(raw_mp3) > 2000:
-            source = raw_mp3
+        for voice, rate, pitch in VOICES:
+            result = subprocess.run(
+                [
+                    "edge-tts", "--voice", voice, f"--rate={rate}", f"--pitch={pitch}",
+                    "--text", text, "--write-media", raw_mp3,
+                ]
+            )
+            if result.returncode == 0 and os.path.exists(raw_mp3) and os.path.getsize(raw_mp3) > 2000:
+                source = raw_mp3
+                used_voice = voice
+                break
 
     if source is None:
         subprocess.run(
-            ["espeak-ng", "-v", "ru", "-s", "140", "-w", raw_wav, text],
+            ["espeak-ng", "-v", "ru", "-s", "130", "-p", "35", "-g", "2", "-w", raw_wav, text],
             check=True,
         )
         source = raw_wav
+        used_voice = "espeak-ng"
 
+    with open(os.path.join(OUT, "voice_used.txt"), "w", encoding="utf-8") as f:
+        f.write(used_voice + "\n")
+
+    # Мягче высокие, чуть теплее середина — дикторская подача.
     subprocess.run(
         [
             "ffmpeg", "-y", "-loglevel", "error", "-i", source,
-            "-af", "apad=pad_dur=0.9,aresample=44100",
+            "-af",
+            "equalizer=f=3500:t=q:w=1.5:g=-2.5,equalizer=f=250:t=q:w=1.0:g=1.2,"
+            "lowpass=f=9500,apad=pad_dur=0.9,aresample=44100",
             "-ac", "2", "-c:a", "libmp3lame", "-q:a", "2", mp3,
         ],
         check=True,
