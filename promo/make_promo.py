@@ -319,7 +319,7 @@ def make_audio(text, index, state):
 
     if os.path.exists(preset) and os.path.getsize(preset) > 4000:
         source = preset
-        used_voice = "elevenlabs-nikolay"
+        used_voice = "elevenlabs-ivan"
 
     if source is None and not state["wavespeed_dead"]:
         voice = synth_wavespeed(text, raw_mp3)
