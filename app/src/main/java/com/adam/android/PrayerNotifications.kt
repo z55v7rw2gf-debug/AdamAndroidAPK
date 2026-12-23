@@ -23,7 +23,7 @@ object PrayerNotifications {
     const val KEY_DUA = "dua_after_adhan"
     private const val KEY_SCHEDULE = "prayer_schedule_json"
     private const val CHANNEL_DEFAULT = "prayer_default"
-    private const val CHANNEL_ADHAN = "prayer_adhan_real"
+    private const val CHANNEL_ADHAN = "prayer_adhan_new"
     private const val CHANNEL_DUA = "prayer_dua"
     private const val ACTION_PRAYER = "com.adam.android.PRAYER_TIME"
     const val ACTION_DUA = "com.adam.android.DUA_AFTER_ADHAN"
@@ -92,6 +92,7 @@ object PrayerNotifications {
         manager.createNotificationChannel(dua)
 
         manager.deleteNotificationChannel("prayer_adhan")
+        manager.deleteNotificationChannel("prayer_adhan_real")
         manager.deleteNotificationChannel("prayer_adhan_1")
         manager.deleteNotificationChannel("prayer_adhan_2")
         manager.deleteNotificationChannel("prayer_adhan_3")
