@@ -28,11 +28,17 @@ jobs:
         with:
           gradle-version: '8.9'
 
-      - name: Build debug APK
-        run: gradle assembleDebug --no-daemon
+      - name: Create release keystore
+        run: |
+          if [ ! -f app/release.keystore ]; then
+            keytool -genkeypair -keystore app/release.keystore -alias adam -keypass adamadam -storepass adamadam -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Adam, OU=Adam, O=Adam, L=Nazran, S=Ingushetia, C=RU"
+          fi
+
+      - name: Build release APK
+        run: gradle assembleRelease --no-daemon
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/debug/app-debug.apk Adam.apk
+        run: cp app/build/outputs/apk/release/app-release.apk Adam.apk
 
       - name: Publish APK release
         uses: softprops/action-gh-release@v2
@@ -48,3 +54,13 @@ jobs:
         with:
           name: Adam-APK
           path: Adam.apk
+
+      - name: Save signing key
+        run: |
+          if ! git ls-files --error-unmatch app/release.keystore >/dev/null 2>&1; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add app/release.keystore
+            git commit -m "Add release signing keystore [skip ci]"
+            git push origin HEAD:main
+          fi
