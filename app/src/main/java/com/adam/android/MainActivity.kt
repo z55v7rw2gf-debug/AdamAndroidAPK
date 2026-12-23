@@ -240,7 +240,7 @@ fun AdamApp() {
     var showIntro by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
     var showFavorites by remember { mutableStateOf(false) }
-    var showDuas by remember { mutableStateOf(false) }
+    var showDonate by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var duaFavorites by remember {
         mutableStateOf(prefs.getStringSet("favorite_duas", emptySet())?.toSet() ?: emptySet())
@@ -326,7 +326,11 @@ fun AdamApp() {
                     onToggleFavorite = { toggleFavorite(it) }
                 )
                 2 -> TasbihTab(modifier = Modifier.weight(1f))
-                else -> DonateTab(modifier = Modifier.weight(1f))
+                else -> DuaTab(
+                    modifier = Modifier.weight(1f),
+                    favorites = duaFavorites,
+                    onToggleFavorite = { toggleDuaFavorite(it) }
+                )
             }
 
             bottomBar(tab) { tab = it }
@@ -357,7 +361,7 @@ fun AdamApp() {
                 },
                 onOpenDuas = {
                     showSettings = false
-                    showDuas = true
+                    tab = 3
                 },
                 onOpenTasbih = {
                     showSettings = false
@@ -365,7 +369,7 @@ fun AdamApp() {
                 },
                 onOpenDonate = {
                     showSettings = false
-                    tab = 3
+                    showDonate = true
                 },
                 onOpenAbout = {
                     showSettings = false
@@ -386,12 +390,8 @@ fun AdamApp() {
             AboutScreen(onClose = { showAbout = false })
         }
 
-        if (showDuas) {
-            DuaScreen(
-                favorites = duaFavorites,
-                onToggleFavorite = { toggleDuaFavorite(it) },
-                onClose = { showDuas = false }
-            )
+        if (showDonate) {
+            DonateScreen(onClose = { showDonate = false })
         }
     }
 
@@ -443,7 +443,7 @@ private fun header(city: PrayerCity, onOpenSettings: () -> Unit) {
 
 @Composable
 private fun bottomBar(tab: Int, onSelect: (Int) -> Unit) {
-    val titles = listOf("Намаз", "Хадисы", "Тасбих", "Поддержать")
+    val titles = listOf("Намаз", "Хадисы", "Тасбих", "Дуа")
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -858,10 +858,10 @@ private fun FavoritesScreen(
 }
 
 @Composable
-private fun DuaScreen(
+private fun DuaTab(
+    modifier: Modifier,
     favorites: Set<String>,
-    onToggleFavorite: (String) -> Unit,
-    onClose: () -> Unit
+    onToggleFavorite: (String) -> Unit
 ) {
     val duas = rememberDuas()
     val context = LocalContext.current
@@ -877,48 +877,7 @@ private fun DuaScreen(
         }
     }
 
-    Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(AdamBackground)
-            .padding(horizontal = 20.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(top = 22.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "‹",
-                color = Gold,
-                fontSize = 28.sp,
-                modifier = Modifier
-                    .clip(CircleShape)
-                    .clickable { onClose() }
-                    .padding(horizontal = 8.dp)
-            )
-            Text(
-                "Дуа",
-                color = AdamText,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.weight(1f),
-                textAlign = TextAlign.Center
-            )
-            Text(
-                "Готово",
-                color = Gold,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable { onClose() }
-                    .padding(horizontal = 6.dp, vertical = 6.dp)
-            )
-        }
-        Spacer(Modifier.height(12.dp))
-
+    Column(modifier = modifier.fillMaxWidth()) {
         TextField(
             value = query,
             onValueChange = { query = it },
@@ -1367,6 +1326,52 @@ private fun TasbihTab(modifier: Modifier) {
 // MARK: - Donate (SBP)
 
 @Composable
+private fun DonateScreen(onClose: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AdamBackground)
+            .padding(horizontal = 20.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 22.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "‹",
+                color = Gold,
+                fontSize = 28.sp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onClose() }
+                    .padding(horizontal = 8.dp)
+            )
+            Text(
+                "Поддержать",
+                color = AdamText,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                "Готово",
+                color = Gold,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { onClose() }
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            )
+        }
+        DonateTab(modifier = Modifier.weight(1f))
+    }
+}
+
+@Composable
 private fun DonateTab(modifier: Modifier) {
     val context = LocalContext.current
 
@@ -1552,7 +1557,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
-        "Экран «Дуа»",
+        "Вкладка «Дуа» в нижней панели",
         "Раздел «Спонсоры» на экране «Поддержать»",
         "Ссылки Instagram и WhatsApp",
         "Экран «Поддержать» без номера СБП",
