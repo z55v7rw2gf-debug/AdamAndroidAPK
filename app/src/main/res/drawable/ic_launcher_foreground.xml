@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Золотая звезда-орнамент -->
+    <group android:translateX="24" android:translateY="24">
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#E9C375"
+            android:strokeWidth="4"
+            android:pathData="M30,2 L38.6,10.6 L30,19.2 L21.4,10.6 Z" />
+        <path
+            android:fillColor="#00000000"
+            android:strokeColor="#E9C375"
+            android:strokeWidth="4"
+            android:pathData="M10.6,21.4 L19.2,30 L10.6,38.6 L2,30 Z" />
+        <path
+            android:fillColor="#E9C375"
+            android:pathData="M30,15 L34.5,24 L44,25.5 L37,32 L39,41.5 L30,37 L21,41.5 L23,32 L16,25.5 L25.5,24 Z" />
+        <!-- Полумесяц -->
+        <path
+            android:fillColor="#E9C375"
+            android:pathData="M14,22 A14,14 0 1,0 22,14 A11,11 0 1,1 14,22 Z" />
+    </group>
+</vector>

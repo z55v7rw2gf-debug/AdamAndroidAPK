@@ -1,0 +1,740 @@
+package com.adam.android
+
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Bundle
+import android.widget.Toast
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.setContent
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.time.LocalDate
+import java.time.LocalTime
+import java.time.ZoneId
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
+
+// MARK: - Colors
+
+val Gold = Color(0xFFE9C375)
+val EmeraldAccent = Color(0xFF37A376)
+val AdamBackground = Color(0xFF051510)
+val AdamPanel = Color(0xFF0D251B)
+val AdamText = Color(0xFFF4F1EA)
+
+object AdamDonation {
+    // Ссылка СБП из приложения банка. Замените на свою.
+    const val sbpLink = "https://qr.nspk.ru/REPLACE_ME"
+    // Телефон для перевода по СБП.
+    const val sbpPhone = "+7 900 000-00-00"
+}
+
+// MARK: - Data
+
+data class PrayerCity(
+    val id: String,
+    val name: String,
+    val latitude: Double,
+    val longitude: Double,
+    val zone: String
+)
+
+object PrayerCities {
+    val all = listOf(
+        PrayerCity("nazran", "Назрань", 43.1687, 44.8133, "Europe/Moscow"),
+        PrayerCity("grozny", "Грозный", 43.3189, 45.6986, "Europe/Moscow"),
+        PrayerCity("makhachkala", "Махачкала", 42.9764, 47.5024, "Europe/Moscow"),
+        PrayerCity("nalchik", "Нальчик", 43.4981, 43.6189, "Europe/Moscow"),
+        PrayerCity("vladikavkaz", "Владикавказ", 43.0367, 44.6678, "Europe/Moscow"),
+        PrayerCity("moscow", "Москва", 55.7558, 37.6173, "Europe/Moscow"),
+        PrayerCity("spb", "Санкт-Петербург", 59.9386, 30.3141, "Europe/Moscow"),
+        PrayerCity("kazan", "Казань", 55.7963, 49.1088, "Europe/Moscow"),
+        PrayerCity("ufa", "Уфа", 54.7388, 56.0439, "Asia/Yekaterinburg"),
+        PrayerCity("ekb", "Екатеринбург", 56.8389, 60.6057, "Asia/Yekaterinburg"),
+        PrayerCity("novosibirsk", "Новосибирск", 55.0084, 82.9357, "Asia/Novosibirsk"),
+        PrayerCity("tyumen", "Тюмень", 57.1522, 65.5272, "Asia/Yekaterinburg"),
+    )
+}
+
+data class PrayerTime(
+    val name: String,
+    val key: String,
+    val date: ZonedDateTime
+)
+
+object Aladhan {
+
+    private val names = listOf(
+        "Fajr" to "Фаджр",
+        "Dhuhr" to "Зухр",
+        "Asr" to "Аср",
+        "Maghrib" to "Магриб",
+        "Isha" to "Иша"
+    )
+
+    fun fetchDay(city: PrayerCity, date: LocalDate): List<PrayerTime>? {
+        val day = date.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"))
+        val url = "https://api.aladhan.com/v1/timings/$day" +
+            "?latitude=${city.latitude}&longitude=${city.longitude}&method=1"
+        val connection = URL(url).openConnection() as HttpURLConnection
+        connection.connectTimeout = 15000
+        connection.readTimeout = 15000
+        connection.setRequestProperty("Accept", "application/json")
+        val text = connection.inputStream.bufferedReader().use { it.readText() }
+        connection.disconnect()
+
+        val timings = JSONObject(text)
+            .getJSONObject("data")
+            .getJSONObject("timings")
+        val zone = ZoneId.of(city.zone)
+
+        return names.mapNotNull { (key, name) ->
+            val raw = timings.optString(key).substringBefore(" ").trim()
+            val time = runCatching {
+                LocalTime.parse(raw, DateTimeFormatter.ofPattern("HH:mm"))
+            }.getOrNull() ?: return@mapNotNull null
+            PrayerTime(name = name, key = key, date = ZonedDateTime.of(date, time, zone))
+        }
+    }
+}
+
+object AdamRepository {
+
+    fun load(city: PrayerCity): List<PrayerTime> {
+        val zone = ZoneId.of(city.zone)
+        val today = LocalDate.now(zone)
+        val days = listOf(today, today.plusDays(1)).mapNotNull { Aladhan.fetchDay(city, it) }
+        if (days.isEmpty()) error("empty")
+        return days.flatten()
+    }
+}
+
+// MARK: - Activity
+
+class MainActivity : ComponentActivity() {
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        setContent {
+            AdamTheme { AdamApp() }
+        }
+    }
+}
+
+@Composable
+fun AdamTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Gold,
+            onPrimary = AdamBackground,
+            background = AdamBackground,
+            onBackground = AdamText,
+            surface = AdamPanel,
+            onSurface = AdamText,
+            surfaceVariant = AdamPanel,
+            onSurfaceVariant = AdamText
+        ),
+        content = content
+    )
+}
+
+// MARK: - App
+
+@Composable
+fun AdamApp() {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("adam", Context.MODE_PRIVATE) }
+    var cityId by remember { mutableStateOf(prefs.getString("city", "nazran") ?: "nazran") }
+    val city = PrayerCities.all.firstOrNull { it.id == cityId } ?: PrayerCities.all.first()
+    var tab by remember { mutableStateOf(0) }
+    var schedule by remember { mutableStateOf<List<PrayerTime>>(emptyList()) }
+    var loading by remember { mutableStateOf(true) }
+    var error by remember { mutableStateOf<String?>(null) }
+    var now by remember { mutableStateOf(ZonedDateTime.now(ZoneId.of(city.zone))) }
+    var showCityPicker by remember { mutableStateOf(false) }
+
+    LaunchedEffect(cityId) {
+        loading = true
+        error = null
+        val result = withContext(Dispatchers.IO) {
+            runCatching { AdamRepository.load(city) }
+        }
+        result.onSuccess {
+            schedule = it
+            loading = false
+        }.onFailure {
+            error = "Не удалось загрузить время намаза. Проверьте интернет."
+            loading = false
+        }
+    }
+
+    LaunchedEffect(cityId) {
+        val zone = ZoneId.of(city.zone)
+        while (true) {
+            now = ZonedDateTime.now(zone)
+            delay(1000)
+        }
+    }
+
+    val next = schedule.firstOrNull { it.date.isAfter(now) }
+
+    Scaffold(containerColor = AdamBackground) { padding ->
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(horizontal = 20.dp)
+        ) {
+            header(city)
+            Spacer(Modifier.height(12.dp))
+
+            when (tab) {
+                0 -> PrayerTab(
+                    modifier = Modifier.weight(1f),
+                    city = city,
+                    schedule = schedule,
+                    next = next,
+                    now = now,
+                    loading = loading,
+                    error = error,
+                    onPickCity = { showCityPicker = true }
+                )
+                1 -> HadithsTab(modifier = Modifier.weight(1f))
+                2 -> TasbihTab(modifier = Modifier.weight(1f))
+                else -> DonateTab(modifier = Modifier.weight(1f))
+            }
+
+            bottomBar(tab) { tab = it }
+        }
+    }
+
+    if (showCityPicker) {
+        CityPickerDialog(
+            current = city,
+            onSelect = { selected ->
+                cityId = selected.id
+                prefs.edit().putString("city", selected.id).apply()
+                showCityPicker = false
+            },
+            onDismiss = { showCityPicker = false }
+        )
+    }
+}
+
+@Composable
+private fun header(city: PrayerCity) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text("☪", color = Gold, fontSize = 18.sp)
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = "АДАМ",
+            color = Gold.copy(alpha = 0.9f),
+            fontSize = 14.sp,
+            fontWeight = FontWeight.SemiBold,
+            letterSpacing = 4.sp
+        )
+        Spacer(Modifier.weight(1f))
+        Text(city.name, color = AdamText.copy(alpha = 0.6f), fontSize = 12.sp)
+    }
+}
+
+@Composable
+private fun bottomBar(tab: Int, onSelect: (Int) -> Unit) {
+    val titles = listOf("Намаз", "Хадисы", "Тасбих", "Поддержать")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(bottom = 10.dp)
+            .clip(RoundedCornerShape(50))
+            .background(AdamPanel)
+            .padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp)
+    ) {
+        titles.forEachIndexed { index, title ->
+            val selected = tab == index
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .clip(RoundedCornerShape(50))
+                    .background(if (selected) Gold else Color.Transparent)
+                    .clickable { onSelect(index) }
+                    .padding(vertical = 10.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = title,
+                    color = if (selected) AdamBackground else AdamText.copy(alpha = 0.8f),
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+// MARK: - Prayer tab
+
+@Composable
+private fun PrayerTab(
+    modifier: Modifier,
+    city: PrayerCity,
+    schedule: List<PrayerTime>,
+    next: PrayerTime?,
+    now: ZonedDateTime,
+    loading: Boolean,
+    error: String?,
+    onPickCity: () -> Unit
+) {
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(AdamPanel)
+                .clickable { onPickCity() }
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text("📍", color = Gold)
+            Spacer(Modifier.width(8.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text("Город для намаза", color = AdamText, fontSize = 14.sp)
+                Text(city.name, color = Gold.copy(alpha = 0.85f), fontSize = 12.sp)
+            }
+            Text("›", color = AdamText.copy(alpha = 0.6f), fontSize = 18.sp)
+        }
+
+        Spacer(Modifier.height(14.dp))
+
+        when {
+            loading -> Text("Загружаю время намаза…", color = AdamText.copy(alpha = 0.7f))
+            error != null -> Text(error, color = Gold)
+            else -> {
+                Text(
+                    text = next?.let { "до намаза «${it.name}»" } ?: "Время намаза",
+                    color = Gold,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = next?.let {
+                        fmtCountdown(it.date.toInstant().toEpochMilli() - now.toInstant().toEpochMilli())
+                    } ?: "--:--:--",
+                    color = AdamText,
+                    fontSize = 42.sp,
+                    fontWeight = FontWeight.Bold
+                )
+
+                Spacer(Modifier.height(14.dp))
+
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = AdamPanel),
+                    shape = RoundedCornerShape(20.dp)
+                ) {
+                    Column(modifier = Modifier.padding(14.dp)) {
+                        schedule.filter { it.date.toLocalDate() == now.toLocalDate() }.forEach { prayer ->
+                            val passed = prayer.date.isBefore(now) || prayer.date == now
+                            val isNext = next != null && prayer.key == next.key
+                            val textColor = if (isNext) Gold else AdamText.copy(alpha = if (passed) 0.35f else 0.9f)
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Text(
+                                    text = prayer.name,
+                                    color = textColor,
+                                    fontWeight = if (isNext) FontWeight.SemiBold else FontWeight.Normal,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = prayer.date.format(DateTimeFormatter.ofPattern("HH:mm")),
+                                    color = textColor
+                                )
+                            }
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(12.dp))
+
+                HadithOfDayCard()
+            }
+        }
+    }
+}
+
+private fun fmtCountdown(remainingMs: Long): String {
+    val total = (remainingMs / 1000).coerceAtLeast(0)
+    val hours = total / 3600
+    val minutes = (total % 3600) / 60
+    val seconds = total % 60
+    return "%02d:%02d:%02d".format(hours, minutes, seconds)
+}
+
+// MARK: - Hadiths
+
+@Composable
+private fun rememberHadiths(): List<String> {
+    val context = LocalContext.current
+    return remember {
+        runCatching {
+            val text = context.assets.open("bukhari_hadiths.json")
+                .bufferedReader()
+                .use { it.readText() }
+            val array = JSONArray(text)
+            List(array.length()) { array.getString(it) }
+        }.getOrDefault(emptyList())
+    }
+}
+
+@Composable
+private fun HadithOfDayCard() {
+    val hadiths = rememberHadiths()
+    if (hadiths.isEmpty()) return
+    val index = (LocalDate.now().dayOfYear - 1).rem(hadiths.size)
+    val hadith = hadiths[index]
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(AdamPanel)
+            .padding(12.dp)
+    ) {
+        Text(
+            text = "ХАДИС ДНЯ",
+            color = Gold.copy(alpha = 0.8f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = hadith,
+            color = AdamText.copy(alpha = 0.9f),
+            fontSize = 13.sp,
+            maxLines = 3
+        )
+        Spacer(Modifier.height(4.dp))
+        Text("Сахих аль-Бухари", color = AdamText.copy(alpha = 0.55f), fontSize = 11.sp)
+    }
+}
+
+@Composable
+private fun HadithsTab(modifier: Modifier) {
+    val hadiths = rememberHadiths()
+    LazyColumn(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        items(hadiths) { hadith ->
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(AdamPanel)
+                    .padding(14.dp)
+            ) {
+                Text(text = hadith, color = AdamText.copy(alpha = 0.9f), fontSize = 13.sp)
+                Spacer(Modifier.height(4.dp))
+                Text("Сахих аль-Бухари", color = AdamText.copy(alpha = 0.55f), fontSize = 11.sp)
+            }
+        }
+        item { Spacer(Modifier.height(10.dp)) }
+    }
+}
+
+// MARK: - Tasbih
+
+@Composable
+private fun TasbihTab(modifier: Modifier) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("adam", Context.MODE_PRIVATE) }
+    val haptic = LocalHapticFeedback.current
+    var goal by remember { mutableStateOf(prefs.getInt("tasbih_goal", 33)) }
+    var count by remember { mutableStateOf(prefs.getInt("tasbih_count", 0)) }
+
+    fun save() {
+        prefs.edit().putInt("tasbih_goal", goal).putInt("tasbih_count", count).apply()
+    }
+
+    val phrases = listOf("Субхана-Ллах", "Альхамдулиллях", "Аллаху Акбар")
+    val phrase = phrases[(count / 33) % phrases.size]
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(28.dp))
+
+        Box(
+            modifier = Modifier
+                .size(250.dp)
+                .clip(CircleShape)
+                .clickable {
+                    count += 1
+                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                    save()
+                },
+            contentAlignment = Alignment.Center
+        ) {
+            val progress = if (goal > 0) (count.toFloat() / goal).coerceIn(0f, 1f) else 0f
+            Canvas(modifier = Modifier.fillMaxSize()) {
+                val stroke = 8f
+                drawCircle(color = Gold.copy(alpha = 0.18f), style = Stroke(width = stroke))
+                drawArc(
+                    color = Gold,
+                    startAngle = -90f,
+                    sweepAngle = 360f * progress,
+                    useCenter = false,
+                    style = Stroke(width = stroke, cap = StrokeCap.Round)
+                )
+            }
+            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                Text(
+                    text = "$count",
+                    color = AdamText,
+                    fontSize = 64.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(text = phrase, color = Gold.copy(alpha = 0.85f), fontSize = 15.sp)
+            }
+        }
+
+        Spacer(Modifier.height(24.dp))
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            listOf(33, 99).forEach { value ->
+                val selected = goal == value
+                Button(
+                    onClick = {
+                        goal = value
+                        save()
+                    },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (selected) Gold else AdamPanel,
+                        contentColor = if (selected) AdamBackground else AdamText
+                    ),
+                    modifier = Modifier.weight(1f)
+                ) {
+                    Text(text = "$value", fontWeight = FontWeight.SemiBold)
+                }
+            }
+        }
+
+        Spacer(Modifier.height(22.dp))
+
+        Button(
+            onClick = {
+                count = 0
+                save()
+            },
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AdamPanel,
+                contentColor = Gold
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(text = "Сбросить", fontWeight = FontWeight.SemiBold)
+        }
+
+        Spacer(Modifier.height(16.dp))
+    }
+}
+
+// MARK: - Donate (SBP)
+
+@Composable
+private fun DonateTab(modifier: Modifier) {
+    val context = LocalContext.current
+    var copied by remember { mutableStateOf(false) }
+
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Spacer(Modifier.height(36.dp))
+        Text("☪", color = Gold, fontSize = 44.sp)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            text = "Поддержать Адама",
+            color = AdamText,
+            fontSize = 22.sp,
+            fontWeight = FontWeight.SemiBold
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Пожертвование через СБП — откройте ссылку и оплатите в приложении банка.",
+            color = AdamText.copy(alpha = 0.75f),
+            fontSize = 14.sp,
+            textAlign = TextAlign.Center
+        )
+
+        Spacer(Modifier.height(22.dp))
+
+        Button(
+            onClick = {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(AdamDonation.sbpLink)))
+                }
+            },
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Gold,
+                contentColor = AdamBackground
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text("Открыть СБП", fontWeight = FontWeight.SemiBold)
+        }
+
+        Spacer(Modifier.height(20.dp))
+
+        Text("Телефон для СБП:", color = AdamText.copy(alpha = 0.6f), fontSize = 12.sp)
+        Spacer(Modifier.height(8.dp))
+
+        Button(
+            onClick = {
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("СБП", AdamDonation.sbpPhone))
+                copied = true
+                Toast.makeText(context, "Скопировано", Toast.LENGTH_SHORT).show()
+            },
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = AdamPanel,
+                contentColor = if (copied) Gold else AdamText
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(
+                text = if (copied) "Скопировано" else AdamDonation.sbpPhone,
+                fontWeight = FontWeight.SemiBold
+            )
+        }
+
+        Spacer(Modifier.height(12.dp))
+
+        Text(
+            text = "В приложении банка выберите перевод по СБП на этот номер.",
+            color = AdamText.copy(alpha = 0.6f),
+            fontSize = 12.sp,
+            textAlign = TextAlign.Center
+        )
+    }
+}
+
+// MARK: - City picker
+
+@Composable
+private fun CityPickerDialog(
+    current: PrayerCity,
+    onSelect: (PrayerCity) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = AdamPanel,
+        titleContentColor = Gold,
+        textContentColor = AdamText,
+        title = { Text("Город для намаза") },
+        text = {
+            LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
+                items(PrayerCities.all) { city ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .clickable { onSelect(city) }
+                            .padding(horizontal = 6.dp, vertical = 10.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            text = city.name,
+                            color = if (city.id == current.id) Gold else AdamText,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (city.id == current.id) {
+                            Text("✓", color = Gold)
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) {
+                Text("Готово", color = Gold)
+            }
+        }
+    )
+}
