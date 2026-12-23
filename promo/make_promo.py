@@ -5,6 +5,7 @@ import math
 import os
 import shutil
 import subprocess
+import time
 
 from PIL import Image, ImageDraw, ImageFont
 
@@ -23,13 +24,11 @@ SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-# Мягкий дикторский голос: сначала женский «диктор» Светлана, затем запасные.
+# Мягкий дикторский голос: женский «диктор» Светлана, запасной — Дмитрий.
 VOICES = [
-    ("ru-RU-SvetlanaNeural", "-9%", "-2Hz"),
-    ("ru-RU-DariyaNeural", "-9%", "-2Hz"),
-    ("ru-RU-DmitryNeural", "-11%", "-3Hz"),
+    ("ru-RU-SvetlanaNeural", "-10%", "-1Hz"),
+    ("ru-RU-DmitryNeural", "-12%", "-4Hz"),
 ]
-VOICE = VOICES[0][0]
 
 SCENES = [
     {
@@ -264,30 +263,53 @@ def feature_scene(scene):
     return im
 
 
-def make_audio(text, index):
+def synth_edge(text, voice, rate, pitch, out_mp3):
+    try:
+        result = subprocess.run(
+            [
+                "edge-tts", "--voice", voice, f"--rate={rate}", f"--pitch={pitch}",
+                "--text", text, "--write-media", out_mp3,
+            ],
+            timeout=40,
+        )
+        return (
+            result.returncode == 0
+            and os.path.exists(out_mp3)
+            and os.path.getsize(out_mp3) > 2000
+        )
+    except Exception:
+        return False
+
+
+def make_audio(text, index, state):
     raw_mp3 = os.path.join(OUT, f"voice_{index}.raw.mp3")
     raw_wav = os.path.join(OUT, f"voice_{index}.raw.wav")
     mp3 = os.path.join(OUT, f"voice_{index}.mp3")
 
     source = None
     used_voice = None
-    if shutil.which("edge-tts"):
-        for voice, rate, pitch in VOICES:
-            result = subprocess.run(
-                [
-                    "edge-tts", "--voice", voice, f"--rate={rate}", f"--pitch={pitch}",
-                    "--text", text, "--write-media", raw_mp3,
-                ]
-            )
-            if result.returncode == 0 and os.path.exists(raw_mp3) and os.path.getsize(raw_mp3) > 2000:
-                source = raw_mp3
-                used_voice = voice
+
+    if state["voice"] != "espeak" and shutil.which("edge-tts"):
+        candidates = [state["voice"]] if state["voice"] else VOICES
+        for candidate in candidates:
+            for _ in range(2):
+                if synth_edge(text, *candidate, raw_mp3):
+                    state["voice"] = candidate
+                    source = raw_mp3
+                    used_voice = candidate[0]
+                    break
+                time.sleep(1.5)
+            if source:
                 break
+        if source is None and state["voice"] is None:
+            # Сервис edge-tts не ответил с первого раза — дальше не дёргаем его.
+            state["voice"] = "espeak"
 
     if source is None:
         subprocess.run(
-            ["espeak-ng", "-v", "ru", "-s", "130", "-p", "35", "-g", "2", "-w", raw_wav, text],
+            ["espeak-ng", "-v", "ru", "-s", "150", "-p", "35", "-w", raw_wav, text],
             check=True,
+            timeout=90,
         )
         source = raw_wav
         used_voice = "espeak-ng"
@@ -364,12 +386,14 @@ def main():
 
     segments = []
     audios = []
+    state = {"voice": None}
     for i, (scene, scene_path) in enumerate(zip(SCENES, scenes), start=1):
-        audio = make_audio(scene["voice"], i)
+        audio = make_audio(scene["voice"], i, state)
         seg, dur = make_segment(scene_path, audio, i)
         segments.append(seg)
         audios.append(audio)
         print(f"Сцена {i}: {dur:.1f} с")
+        time.sleep(0.7)
 
     video_list = os.path.join(OUT, "video_list.txt")
     with open(video_list, "w", encoding="utf-8") as f:
