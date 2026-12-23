@@ -95,6 +95,16 @@ object AdamSocial {
     const val whatsapp = "https://wa.me/9060033000"
 }
 
+data class SponsorLink(
+    val title: String,
+    val url: String
+)
+
+data class Sponsor(
+    val name: String,
+    val links: List<SponsorLink>
+)
+
 // MARK: - Data
 
 data class PrayerCity(
@@ -544,6 +554,34 @@ private fun rememberHadiths(): List<String> {
 }
 
 @Composable
+private fun rememberSponsors(): List<Sponsor> {
+    val context = LocalContext.current
+    return remember {
+        runCatching {
+            val text = context.assets.open("sponsors.json")
+                .bufferedReader()
+                .use { it.readText() }
+            val array = JSONArray(text)
+            List(array.length()) { index ->
+                val item = array.getJSONObject(index)
+                val linksArray = item.optJSONArray("links") ?: JSONArray()
+                val links = List(linksArray.length()) { linkIndex ->
+                    val link = linksArray.getJSONObject(linkIndex)
+                    SponsorLink(
+                        title = link.optString("title"),
+                        url = link.optString("url")
+                    )
+                }.filter { it.title.isNotBlank() && it.url.isNotBlank() }
+                Sponsor(
+                    name = item.optString("name"),
+                    links = links
+                )
+            }.filter { it.name.isNotBlank() && it.links.isNotEmpty() }
+        }.getOrDefault(emptyList())
+    }
+}
+
+@Composable
 private fun HadithOfDayCard() {
     val hadiths = rememberHadiths()
     if (hadiths.isEmpty()) return
@@ -787,24 +825,9 @@ private fun SettingsScreen(
             SettingsRow("♡", "Поддержать Адама", "Пожертвование через СБП", onOpenDonate)
         }
 
-        SettingsSectionLabel("СВЯЗАТЬСЯ")
-        SettingsGroup {
-            SettingsSocialRow(
-                title = "Instagram",
-                subtitle = "@zeytun_ing",
-                icon = R.drawable.ic_instagram
-            ) { openUrl(AdamSocial.instagram) }
-            SettingsDivider()
-            SettingsSocialRow(
-                title = "WhatsApp",
-                subtitle = "+7 906 003-30-00",
-                icon = R.drawable.ic_whatsapp
-            ) { openUrl(AdamSocial.whatsapp) }
-        }
-
         SettingsSectionLabel("О ПРИЛОЖЕНИИ")
         SettingsGroup {
-            SettingsRow("☪", "Адам для Android", "Версия 1.7", {})
+            SettingsRow("☪", "Адам для Android", "Версия 1.8", {})
         }
 
         Spacer(Modifier.height(24.dp))
@@ -1008,7 +1031,9 @@ private fun DonateTab(modifier: Modifier) {
     val context = LocalContext.current
 
     Column(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState()),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Spacer(Modifier.height(36.dp))
@@ -1054,6 +1079,114 @@ private fun DonateTab(modifier: Modifier) {
             fontSize = 12.sp,
             textAlign = TextAlign.Center
         )
+
+        Spacer(Modifier.height(22.dp))
+
+        SponsorsSection()
+
+        Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun SponsorsSection() {
+    val context = LocalContext.current
+    val sponsors = rememberSponsors()
+
+    fun open(url: String) {
+        runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        Text(
+            text = "СПОНСОРЫ",
+            color = Gold.copy(alpha = 0.9f),
+            fontSize = 11.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.5.sp,
+            modifier = Modifier.padding(start = 4.dp, bottom = 8.dp)
+        )
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(20.dp))
+                .background(AdamPanel)
+                .padding(14.dp)
+        ) {
+            if (sponsors.isEmpty()) {
+                Text(
+                    text = "Пока нет спонсоров — станьте первым!",
+                    color = AdamText.copy(alpha = 0.8f),
+                    fontSize = 14.sp
+                )
+            } else {
+                sponsors.forEach { sponsor ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("❤", color = Gold, fontSize = 16.sp)
+                        Spacer(Modifier.width(10.dp))
+                        Text(
+                            text = sponsor.name,
+                            color = AdamText,
+                            fontSize = 15.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.weight(1f)
+                        )
+                        sponsor.links.forEach { link ->
+                            val iconRes = when {
+                                link.title.contains("instagram", ignoreCase = true) -> R.drawable.ic_instagram
+                                link.title.contains("whatsapp", ignoreCase = true) -> R.drawable.ic_whatsapp
+                                else -> null
+                            }
+                            if (iconRes != null) {
+                                Image(
+                                    painter = painterResource(id = iconRes),
+                                    contentDescription = link.title,
+                                    modifier = Modifier
+                                        .padding(start = 6.dp)
+                                        .size(28.dp)
+                                        .clip(CircleShape)
+                                        .clickable { open(link.url) }
+                                )
+                            } else {
+                                Text(
+                                    text = "↗",
+                                    color = Gold,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    modifier = Modifier
+                                        .padding(start = 8.dp)
+                                        .clip(CircleShape)
+                                        .clickable { open(link.url) }
+                                        .padding(4.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            Spacer(Modifier.height(10.dp))
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(1.dp)
+                    .background(AdamText.copy(alpha = 0.08f))
+            )
+            Spacer(Modifier.height(10.dp))
+
+            Text(
+                text = "Хотите стать спонсором? Напишите нам в Instagram или WhatsApp.",
+                color = AdamText.copy(alpha = 0.6f),
+                fontSize = 12.sp
+            )
+        }
     }
 }
 
