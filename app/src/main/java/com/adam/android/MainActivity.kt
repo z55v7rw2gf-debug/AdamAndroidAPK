@@ -1,8 +1,11 @@
 package com.adam.android
 
+import android.Manifest
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -41,6 +44,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TextField
@@ -223,6 +228,12 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (Build.VERSION.SDK_INT >= 33 &&
+            checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 1001)
+        }
+        PrayerNotifications.ensureChannels(this)
         setContent {
             AdamTheme { AdamApp() }
         }
@@ -309,6 +320,7 @@ fun AdamApp() {
         result.onSuccess {
             schedule = it
             loading = false
+            PrayerNotifications.saveSchedule(context, city.name, it)
         }.onFailure {
             error = "Не удалось загрузить время намаза. Проверьте интернет."
             loading = false
@@ -1070,6 +1082,13 @@ private fun SettingsScreen(
     onOpenAbout: () -> Unit
 ) {
     val context = LocalContext.current
+    val prefs = context.getSharedPreferences("adam", Context.MODE_PRIVATE)
+    var prayerNotifications by remember {
+        mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_ENABLED, true))
+    }
+    var adhanEnabled by remember {
+        mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_ADHAN, true))
+    }
 
     fun openUrl(url: String) {
         runCatching {
@@ -1123,6 +1142,30 @@ private fun SettingsScreen(
         SettingsSectionLabel("НАМАЗ")
         SettingsGroup {
             SettingsRow("📍", "Город для намаза", city.name, onPickCity)
+        }
+
+        SettingsSectionLabel("УВЕДОМЛЕНИЯ")
+        SettingsGroup {
+            SettingsSwitchRow(
+                emoji = "🔔",
+                title = "Уведомления о намазе",
+                subtitle = "Напоминание в начале каждого намаза",
+                checked = prayerNotifications
+            ) { enabled ->
+                prayerNotifications = enabled
+                prefs.edit().putBoolean(PrayerNotifications.KEY_ENABLED, enabled).apply()
+                PrayerNotifications.reschedule(context)
+            }
+            SettingsDivider()
+            SettingsSwitchRow(
+                emoji = "🕌",
+                title = "Азан в момент намаза",
+                subtitle = "Короткий азан вместе с уведомлением",
+                checked = adhanEnabled
+            ) { enabled ->
+                adhanEnabled = enabled
+                prefs.edit().putBoolean(PrayerNotifications.KEY_ADHAN, enabled).apply()
+            }
         }
 
         SettingsSectionLabel("ХАДИСЫ")
@@ -1243,6 +1286,40 @@ private fun SettingsRow(
             Text(subtitle, color = AdamText.copy(alpha = 0.55f), fontSize = 11.sp)
         }
         Text("›", color = AdamText.copy(alpha = 0.5f), fontSize = 18.sp)
+    }
+}
+
+@Composable
+private fun SettingsSwitchRow(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    checked: Boolean,
+    onChange: (Boolean) -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 14.dp, vertical = 9.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(emoji, color = Gold, fontSize = 16.sp)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = AdamText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = AdamText.copy(alpha = 0.55f), fontSize = 11.sp)
+        }
+        Spacer(Modifier.width(8.dp))
+        Switch(
+            checked = checked,
+            onCheckedChange = onChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = AdamBackground,
+                checkedTrackColor = Gold,
+                uncheckedThumbColor = AdamText.copy(alpha = 0.75f),
+                uncheckedTrackColor = AdamText.copy(alpha = 0.18f)
+            )
+        )
     }
 }
 
@@ -1576,6 +1653,7 @@ private fun AboutScreen(onClose: () -> Unit) {
 
     val features = listOf(
         "Время намаза и обратный отсчёт",
+        "Уведомления о намазе и азан",
         "Хадисы и избранное",
         "Дуа из Корана и сунны",
         "Тасбих",
@@ -1584,6 +1662,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Уведомления о намазе и звук азана",
         "Вкладка «Дуа» в нижней панели",
         "Раздел «Спонсоры» на экране «Поддержать»",
         "Ссылки Instagram и WhatsApp",
