@@ -267,6 +267,7 @@ def feature_scene(scene):
 
 def synth_piper(text, out_wav):
     if not (os.path.exists(PIPER_BIN) and os.path.exists(PIPER_MODEL)):
+        print("piper: нет бинарника или модели")
         return False
     try:
         result = subprocess.run(
@@ -281,12 +282,16 @@ def synth_piper(text, out_wav):
             timeout=120,
             capture_output=True,
         )
-        return (
+        ok = (
             result.returncode == 0
             and os.path.exists(out_wav)
             and os.path.getsize(out_wav) > 6000
         )
-    except Exception:
+        if not ok:
+            print(f"piper fail (код {result.returncode}): {(result.stderr or '')[-400:]}")
+        return ok
+    except Exception as error:
+        print(f"piper error: {error}")
         return False
 
 
@@ -345,6 +350,7 @@ def make_audio(text, index, state):
 
     with open(os.path.join(OUT, "voice_used.txt"), "w", encoding="utf-8") as f:
         f.write(used_voice + "\n")
+    print(f"Голос {index}: {used_voice}")
 
     # Мягче высокие, чуть теплее середина — дикторская подача.
     subprocess.run(
