@@ -9,6 +9,10 @@ import android.os.Bundle
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -209,6 +213,12 @@ fun AdamApp() {
     var error by remember { mutableStateOf<String?>(null) }
     var now by remember { mutableStateOf(ZonedDateTime.now(ZoneId.of(city.zone))) }
     var showCityPicker by remember { mutableStateOf(false) }
+    var showIntro by remember { mutableStateOf(true) }
+
+    LaunchedEffect(Unit) {
+        delay(2800)
+        showIntro = false
+    }
 
     LaunchedEffect(cityId) {
         loading = true
@@ -235,7 +245,8 @@ fun AdamApp() {
 
     val next = schedule.firstOrNull { it.date.isAfter(now) }
 
-    Scaffold(containerColor = AdamBackground) { padding ->
+    Box(modifier = Modifier.fillMaxSize()) {
+        Scaffold(containerColor = AdamBackground) { padding ->
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -262,6 +273,15 @@ fun AdamApp() {
             }
 
             bottomBar(tab) { tab = it }
+        }
+    }
+
+        AnimatedVisibility(
+            visible = showIntro,
+            enter = fadeIn(),
+            exit = fadeOut(tween(450))
+        ) {
+            AdamIntro()
         }
     }
 
