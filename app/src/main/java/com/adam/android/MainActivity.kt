@@ -1268,16 +1268,33 @@ private fun SettingsScreen(
                 PrayerNotifications.reschedule(context)
             }
             SettingsDivider()
-            Text(
-                "▶ Послушать азан",
-                color = Gold,
-                fontSize = 13.sp,
-                fontWeight = FontWeight.SemiBold,
+            Row(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(50))
-                    .clickable { playAdhanPreview(context, R.raw.adhan) }
-                    .padding(horizontal = 14.dp, vertical = 12.dp)
-            )
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "▶ Послушать азан",
+                    color = Gold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { playAdhanPreview(context, R.raw.adhan) }
+                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                )
+                Text(
+                    "▶ Послушать дуа",
+                    color = Gold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { playAdhanPreview(context, R.raw.dua_after_adhan) }
+                        .padding(horizontal = 10.dp, vertical = 10.dp)
+                )
+            }
         }
 
         SettingsSectionLabel("ХАДИСЫ")
@@ -1793,6 +1810,7 @@ private fun AboutScreen(onClose: () -> Unit) {
     )
     val changes = listOf(
         "Настоящий азан и дуа после азана",
+        "Кнопка прослушивания дуа",
         "Время намаза без интернета",
         "Уведомления о намазе и звук азана",
         "Вкладка «Дуа» в нижней панели",
