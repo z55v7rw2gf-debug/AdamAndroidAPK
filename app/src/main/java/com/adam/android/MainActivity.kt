@@ -140,6 +140,7 @@ data class Sponsor(
 data class Dua(
     val id: String,
     val arabic: String,
+    val transcription: String,
     val translation: String,
     val source: String
 )
@@ -350,6 +351,7 @@ fun AdamApp() {
     var showFavorites by remember { mutableStateOf(false) }
     var showDonate by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var showCalendar by remember { mutableStateOf(false) }
     var duaFavorites by remember {
         mutableStateOf(prefs.getStringSet("favorite_duas", emptySet())?.toSet() ?: emptySet())
     }
@@ -482,6 +484,10 @@ fun AdamApp() {
                     showSettings = false
                     tab = 2
                 },
+                onOpenCalendar = {
+                    showSettings = false
+                    showCalendar = true
+                },
                 onOpenDonate = {
                     showSettings = false
                     showDonate = true
@@ -503,6 +509,10 @@ fun AdamApp() {
 
         if (showAbout) {
             AboutScreen(onClose = { showAbout = false })
+        }
+
+        if (showCalendar) {
+            HijriCalendarScreen(onClose = { showCalendar = false })
         }
 
         if (showDonate) {
@@ -733,6 +743,7 @@ private fun rememberDuas(): List<Dua> {
                 Dua(
                     id = item.optString("id"),
                     arabic = item.optString("arabic"),
+                    transcription = item.optString("transcription"),
                     translation = item.optString("translation"),
                     source = item.optString("source")
                 )
@@ -993,9 +1004,20 @@ private fun DuaTab(
     var query by remember { mutableStateOf("") }
 
     fun share(dua: Dua) {
+        val body = buildString {
+            append(dua.arabic)
+            if (dua.transcription.isNotBlank()) {
+                append("\n\n")
+                append(dua.transcription)
+            }
+            append("\n\n")
+            append(dua.translation)
+            append("\n\n")
+            append(dua.source)
+        }
         val send = Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, "${dua.arabic}\n\n${dua.translation}\n\n${dua.source}")
+            putExtra(Intent.EXTRA_TEXT, body)
         }
         runCatching {
             context.startActivity(Intent.createChooser(send, "Поделиться"))
@@ -1043,7 +1065,7 @@ private fun DuaTab(
             duas
         } else {
             duas.filter { dua ->
-                val haystack = "${dua.arabic} ${dua.translation} ${dua.source}"
+                val haystack = "${dua.arabic} ${dua.transcription} ${dua.translation} ${dua.source}"
                     .lowercase()
                     .replace("ё", "е")
                 words.all { haystack.contains(it) }
@@ -1092,11 +1114,13 @@ private fun DuaCard(
     onToggleFavorite: () -> Unit,
     onShare: () -> Unit
 ) {
+    var expanded by remember(dua.id) { mutableStateOf(false) }
     Column(
         modifier = Modifier
             .fillMaxWidth()
             .clip(RoundedCornerShape(18.dp))
             .background(AdamPanel)
+            .clickable { expanded = !expanded }
             .padding(14.dp)
     ) {
         Text(
@@ -1106,6 +1130,30 @@ private fun DuaCard(
             textAlign = TextAlign.End,
             modifier = Modifier.fillMaxWidth()
         )
+        if (dua.transcription.isNotBlank()) {
+            Spacer(Modifier.height(8.dp))
+            if (expanded) {
+                Text(
+                    text = "КАК ЧИТАТЬ",
+                    color = Gold.copy(alpha = 0.9f),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = dua.transcription,
+                    color = AdamText.copy(alpha = 0.88f),
+                    fontSize = 14.sp
+                )
+            } else {
+                Text(
+                    text = "Нажмите, чтобы прочитать транскрипцию",
+                    color = AdamText.copy(alpha = 0.45f),
+                    fontSize = 11.sp
+                )
+            }
+        }
         Spacer(Modifier.height(8.dp))
         Box(
             modifier = Modifier
@@ -1164,11 +1212,13 @@ private fun SettingsScreen(
     onOpenFavorites: () -> Unit,
     onOpenDuas: () -> Unit,
     onOpenTasbih: () -> Unit,
+    onOpenCalendar: () -> Unit,
     onOpenDonate: () -> Unit,
     onOpenAbout: () -> Unit
 ) {
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("adam", Context.MODE_PRIVATE)
+    val hadithCount = rememberHadiths().size
     var prayerNotifications by remember {
         mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_ENABLED, true))
     }
@@ -1177,6 +1227,9 @@ private fun SettingsScreen(
     }
     var duaEnabled by remember {
         mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_DUA, false))
+    }
+    var fridayEnabled by remember {
+        mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_FRIDAY, true))
     }
 
     fun openUrl(url: String) {
@@ -1268,6 +1321,17 @@ private fun SettingsScreen(
                 PrayerNotifications.reschedule(context)
             }
             SettingsDivider()
+            SettingsSwitchRow(
+                emoji = "📖",
+                title = "Сура «Аль-Кахф» в пятницу",
+                subtitle = "Напоминание по пятницам в 9:00 и 10:30",
+                checked = fridayEnabled
+            ) { enabled ->
+                fridayEnabled = enabled
+                prefs.edit().putBoolean(PrayerNotifications.KEY_FRIDAY, enabled).apply()
+                PrayerNotifications.reschedule(context)
+            }
+            SettingsDivider()
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -1297,9 +1361,14 @@ private fun SettingsScreen(
             }
         }
 
+        SettingsSectionLabel("КАЛЕНДАРЬ")
+        SettingsGroup {
+            SettingsRow("🗓", "Мусульманский календарь", "Праздники и памятные дни", onOpenCalendar)
+        }
+
         SettingsSectionLabel("ХАДИСЫ")
         SettingsGroup {
-            SettingsRow("📖", "Все хадисы", "28 хадисов", onOpenAllHadiths)
+            SettingsRow("📖", "Все хадисы", "$hadithCount хадисов", onOpenAllHadiths)
             SettingsRow(
                 "❤",
                 "Избранное",
@@ -1801,14 +1870,20 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Время намаза без интернета",
         "Уведомления о намазе и азан",
         "Настоящий азан и дуа после него",
+        "Напоминание о суре «Аль-Кахф» по пятницам",
+        "Мусульманский календарь с праздниками",
         "Хадисы и избранное",
-        "Дуа из Корана и сунны",
+        "Дуа из Корана и сунны с транскрипцией",
         "Тасбих",
         "Поддержка через СБП",
         "Спонсоры",
         "Настройки"
     )
     val changes = listOf(
+        "Мусульманский календарь с праздниками и хадисами",
+        "Транскрипция каждого дуа",
+        "Больше хадисов",
+        "Напоминание о суре «Аль-Кахф» по пятницам в 9:00 и 10:30",
         "Новый азан",
         "Настоящий азан и дуа после азана",
         "Кнопка прослушивания дуа",

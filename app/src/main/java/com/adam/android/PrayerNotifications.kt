@@ -14,6 +14,7 @@ import android.os.Build
 import androidx.core.app.NotificationCompat
 import org.json.JSONArray
 import org.json.JSONObject
+import java.util.Calendar
 
 object PrayerNotifications {
 
@@ -21,14 +22,18 @@ object PrayerNotifications {
     const val KEY_ENABLED = "prayer_notifications"
     const val KEY_ADHAN = "adhan_enabled"
     const val KEY_DUA = "dua_after_adhan"
+    const val KEY_FRIDAY = "friday_kahf"
     private const val KEY_SCHEDULE = "prayer_schedule_json"
     private const val CHANNEL_DEFAULT = "prayer_default"
     private const val CHANNEL_ADHAN = "prayer_adhan_new"
     private const val CHANNEL_DUA = "prayer_dua"
+    private const val CHANNEL_FRIDAY = "friday_kahf"
     private const val ACTION_PRAYER = "com.adam.android.PRAYER_TIME"
     const val ACTION_DUA = "com.adam.android.DUA_AFTER_ADHAN"
+    const val ACTION_FRIDAY = "com.adam.android.FRIDAY_KAHF"
     private const val REQUEST_BASE = 4100
     private const val REQUEST_DUA_BASE = 4600
+    private const val REQUEST_FRIDAY_BASE = 4900
     private const val MAX_SLOTS = 200
     private const val ADHAN_DURATION_MS = 241_000L
     private const val DUA_DELAY_MS = ADHAN_DURATION_MS + 1500L
@@ -46,6 +51,10 @@ object PrayerNotifications {
     fun duaEnabled(context: Context): Boolean =
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(KEY_DUA, false)
+
+    fun fridayEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getBoolean(KEY_FRIDAY, true)
 
     private fun notificationAudioAttributes(): AudioAttributes =
         AudioAttributes.Builder()
@@ -90,6 +99,15 @@ object PrayerNotifications {
         manager.createNotificationChannel(plain)
         manager.createNotificationChannel(adhan)
         manager.createNotificationChannel(dua)
+        val friday = NotificationChannel(
+            CHANNEL_FRIDAY,
+            "Пятница — Аль-Кахф",
+            NotificationManager.IMPORTANCE_HIGH
+        ).apply {
+            description = "Напоминание прочитать суру «Аль-Кахф» в пятницу"
+            enableVibration(true)
+        }
+        manager.createNotificationChannel(friday)
 
         manager.deleteNotificationChannel("prayer_adhan")
         manager.deleteNotificationChannel("prayer_adhan_real")
@@ -148,6 +166,34 @@ object PrayerNotifications {
         }
     }
 
+    private fun cancelFridayAlarms(context: Context, alarmManager: AlarmManager) {
+        for (index in 0 until 2) {
+            val pending = PendingIntent.getBroadcast(
+                context,
+                REQUEST_FRIDAY_BASE + index,
+                Intent(context, PrayerAlarmReceiver::class.java).setAction(ACTION_FRIDAY),
+                PendingIntent.FLAG_NO_CREATE or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (pending != null) {
+                alarmManager.cancel(pending)
+                pending.cancel()
+            }
+        }
+    }
+
+    private fun nextFriday(now: Long, hour: Int, minute: Int): Long {
+        val calendar = Calendar.getInstance()
+        calendar.timeInMillis = now
+        calendar.set(Calendar.HOUR_OF_DAY, hour)
+        calendar.set(Calendar.MINUTE, minute)
+        calendar.set(Calendar.SECOND, 0)
+        calendar.set(Calendar.MILLISECOND, 0)
+        var days = (Calendar.FRIDAY - calendar.get(Calendar.DAY_OF_WEEK) + 7) % 7
+        if (days == 0 && calendar.timeInMillis <= now) days = 7
+        calendar.add(Calendar.DAY_OF_YEAR, days)
+        return calendar.timeInMillis
+    }
+
     private fun scheduleAlarm(
         alarmManager: AlarmManager,
         exactAllowed: Boolean,
@@ -166,6 +212,7 @@ object PrayerNotifications {
         val alarmManager = context.getSystemService(Context.ALARM_SERVICE) as AlarmManager
         cancelAlarms(context, alarmManager, ACTION_PRAYER, REQUEST_BASE)
         cancelAlarms(context, alarmManager, ACTION_DUA, REQUEST_DUA_BASE)
+        cancelFridayAlarms(context, alarmManager)
 
         if (!notificationsEnabled(context)) return
 
@@ -207,6 +254,26 @@ object PrayerNotifications {
             }
             slot++
         }
+
+        if (fridayEnabled(context)) {
+            listOf(9 to 0, 10 to 30).forEachIndexed { index, (hour, minute) ->
+                val fridayIntent = Intent(context, PrayerAlarmReceiver::class.java).apply {
+                    action = ACTION_FRIDAY
+                }
+                val fridayPending = PendingIntent.getBroadcast(
+                    context,
+                    REQUEST_FRIDAY_BASE + index,
+                    fridayIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                scheduleAlarm(
+                    alarmManager,
+                    exactAllowed,
+                    nextFriday(now, hour, minute),
+                    fridayPending
+                )
+            }
+        }
     }
 
     fun showPrayerNotification(context: Context, name: String, city: String) {
@@ -236,6 +303,17 @@ object PrayerNotifications {
             }
         }
         post(context, CHANNEL_DUA, "Дуа после азана", text, name.hashCode() + 1000)
+    }
+
+    fun showFridayNotification(context: Context) {
+        if (!notificationsEnabled(context) || !fridayEnabled(context)) return
+        post(
+            context,
+            CHANNEL_FRIDAY,
+            "Пятница — сура «Аль-Кахф»",
+            "Сегодня лучше всего прочитать суру «Аль-Кахф» (Пещера, 18-я сура Корана)",
+            7000
+        )
     }
 
     private fun post(context: Context, channel: String, title: String, text: String, id: Int) {
@@ -270,6 +348,11 @@ object PrayerNotifications {
 
 class PrayerAlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent?) {
+        if (intent?.action == PrayerNotifications.ACTION_FRIDAY) {
+            PrayerNotifications.showFridayNotification(context)
+            PrayerNotifications.reschedule(context)
+            return
+        }
         val name = intent?.getStringExtra("name") ?: return
         val city = intent.getStringExtra("city") ?: ""
         when (intent.action) {
