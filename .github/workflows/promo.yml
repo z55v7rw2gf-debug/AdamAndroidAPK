@@ -26,22 +26,11 @@ jobs:
 
       - name: Install Piper voice
         run: |
-          curl -fsSL --retry 3 -o /tmp/piper.tar.gz https://github.com/rhasspy/piper/releases/download/2023.11.14-2/piper_linux_x86_64.tar.gz
-          rm -rf /tmp/piper-dist
-          mkdir -p /tmp/piper-dist
-          tar -xzf /tmp/piper.tar.gz -C /tmp/piper-dist
-          if [ -f /tmp/piper-dist/piper/piper ]; then
-            SRC=/tmp/piper-dist/piper
-          else
-            SRC=/tmp/piper-dist
-          fi
+          pip install --break-system-packages --quiet https://github.com/OHF-Voice/piper1-gpl/releases/download/v1.9.2/piper_tts-1.9.2-cp39-abi3-manylinux_2_17_x86_64.manylinux2014_x86_64.manylinux_2_28_x86_64.whl
           mkdir -p promo/piper
-          cp -a "$SRC"/. promo/piper/
-          chmod +x promo/piper/piper
-          promo/piper/piper --help | head -5 || true
-          curl -fsSL --retry 3 -o promo/piper/ru_RU-irina-medium.onnx https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx
-          curl -fsSL --retry 3 -o promo/piper/ru_RU-irina-medium.onnx.json https://huggingface.co/rhasspy/piper-voices/resolve/main/ru/ru_RU/irina/medium/ru_RU-irina-medium.onnx.json
-          ls -la promo/piper | head -20
+          python3 -m piper_tts.download_voices --data-dir promo/piper ru_RU-irina-medium \
+            || python3 -m piper_tts.download_voices ru_RU-irina-medium --data-dir promo/piper
+          ls -la promo/piper
 
       - name: Render cover
         run: |

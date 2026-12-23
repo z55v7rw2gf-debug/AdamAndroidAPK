@@ -5,6 +5,7 @@ import math
 import os
 import shutil
 import subprocess
+import sys
 import time
 
 from PIL import Image, ImageDraw, ImageFont
@@ -27,9 +28,8 @@ SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 # Мягкий дикторский голос — локальный нейроголос Piper (Ирина);
 # запасные — edge-tts (Дмитрий) и espeak-ng.
 PIPER_DIR = os.path.join(REPO, "promo", "piper")
-PIPER_BIN = os.path.join(PIPER_DIR, "piper")
-PIPER_MODEL = os.path.join(PIPER_DIR, "ru_RU-irina-medium.onnx")
-PIPER_CONFIG = PIPER_MODEL + ".json"
+PIPER_VOICE = "ru_RU-irina-medium"
+PIPER_MODEL = os.path.join(PIPER_DIR, PIPER_VOICE + ".onnx")
 EDGE_VOICE = ("ru-RU-DmitryNeural", "-10%", "-3Hz")
 
 SCENES = [
@@ -266,20 +266,22 @@ def feature_scene(scene):
 
 
 def synth_piper(text, out_wav):
-    if not (os.path.exists(PIPER_BIN) and os.path.exists(PIPER_MODEL)):
-        print("piper: нет бинарника или модели")
+    if not os.path.exists(PIPER_MODEL):
+        print("piper: нет модели голоса")
         return False
     try:
         result = subprocess.run(
             [
-                PIPER_BIN, "--model", PIPER_MODEL, "--config", PIPER_CONFIG,
-                "--output_file", out_wav,
-                "--length_scale", "1.08", "--sentence_silence", "0.35",
+                sys.executable, "-m", "piper_tts",
+                "-m", PIPER_VOICE,
+                "-f", out_wav,
+                "--data-dir", PIPER_DIR,
+                "--sentence-silence", "0.35",
+                "--volume", "0.95",
             ],
             input=text + "\n",
             text=True,
-            cwd=PIPER_DIR,
-            timeout=120,
+            timeout=180,
             capture_output=True,
         )
         ok = (
@@ -327,10 +329,8 @@ def make_audio(text, index, state):
         source = raw_wav
         used_voice = "piper-irina"
     else:
-        if os.path.exists(raw_wav):
+        if os.path.exists(raw_wav) and not os.path.exists(PIPER_MODEL):
             os.remove(raw_wav)
-        if os.path.exists(PIPER_BIN):
-            state["piper_dead"] = True
 
     if source is None and not state["edge_dead"] and shutil.which("edge-tts"):
         if synth_edge(text, raw_mp3):
@@ -352,12 +352,12 @@ def make_audio(text, index, state):
         f.write(used_voice + "\n")
     print(f"Голос {index}: {used_voice}")
 
-    # Мягче высокие, чуть теплее середина — дикторская подача.
+    # Мягче высокие, чуть теплее середина, спокойный темп — дикторская подача.
     subprocess.run(
         [
             "ffmpeg", "-y", "-loglevel", "error", "-i", source,
             "-af",
-            "equalizer=f=3500:t=q:w=1.5:g=-2.5,equalizer=f=250:t=q:w=1.0:g=1.2,"
+            "atempo=0.95,equalizer=f=3500:t=q:w=1.5:g=-2.5,equalizer=f=250:t=q:w=1.0:g=1.2,"
             "lowpass=f=9500,apad=pad_dur=0.9,aresample=44100",
             "-ac", "2", "-c:a", "libmp3lame", "-q:a", "2", mp3,
         ],
