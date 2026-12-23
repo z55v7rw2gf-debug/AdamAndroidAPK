@@ -25,10 +25,13 @@ SERIF = "/usr/share/fonts/truetype/dejavu/DejaVuSerif-Bold.ttf"
 SANS = "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf"
 SANS_B = "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"
 
-# Мягкий дикторский голос — бесплатный нейросетевой голос Google (русский),
-# без регистрации и ключей. Запасные — edge-tts (Дмитрий) и espeak-ng.
+# Голос диктора — нейросеть ElevenLabs (русский мужской голос) через WaveSpeedAI.
+# Запрос идёт через сервер AdamStats, где хранится ключ. Запасные — Google TTS и espeak-ng.
+WAVESPEED_ENDPOINTS = [
+    "https://adamstats--preview.freemilk.app/api/tts",
+    "https://adamstats.freemilk.app/api/tts",
+]
 GOOGLE_LANG = "ru"
-EDGE_VOICE = ("ru-RU-DmitryNeural", "-10%", "-3Hz")
 
 SCENES = [
     {
@@ -278,24 +281,30 @@ def synth_google(text, out_mp3):
         return False
 
 
-def synth_edge(text, out_mp3):
-    try:
-        result = subprocess.run(
-            [
-                "edge-tts", "--voice", EDGE_VOICE[0],
-                f"--rate={EDGE_VOICE[1]}", f"--pitch={EDGE_VOICE[2]}",
-                "--text", text, "--write-media", out_mp3,
-            ],
-            timeout=40,
-            capture_output=True,
-        )
-        return (
-            result.returncode == 0
-            and os.path.exists(out_mp3)
-            and os.path.getsize(out_mp3) > 2000
-        )
-    except Exception:
-        return False
+def synth_wavespeed(text, out_mp3):
+    import json
+    from urllib.request import Request, urlopen
+
+    payload = json.dumps({"text": text}).encode("utf-8")
+    for endpoint in WAVESPEED_ENDPOINTS:
+        try:
+            request = Request(
+                endpoint,
+                data=payload,
+                headers={"Content-Type": "application/json"},
+                method="POST",
+            )
+            with urlopen(request, timeout=300) as response:
+                data = response.read()
+                voice = response.headers.get("X-Voice-Id") or "wavespeed"
+            if len(data) > 4000:
+                with open(out_mp3, "wb") as f:
+                    f.write(data)
+                return voice
+            print(f"wavespeed ({endpoint}): пустой ответ, {len(data)} байт")
+        except Exception as error:
+            print(f"wavespeed ({endpoint}): {error}")
+    return None
 
 
 def make_audio(text, index, state):
@@ -306,18 +315,20 @@ def make_audio(text, index, state):
     source = None
     used_voice = None
 
-    if synth_google(text, raw_mp3):
-        source = raw_mp3
-        used_voice = "google-ru"
-    elif os.path.exists(raw_mp3):
-        os.remove(raw_mp3)
-
-    if source is None and not state["edge_dead"] and shutil.which("edge-tts"):
-        if synth_edge(text, raw_mp3):
+    if not state["wavespeed_dead"]:
+        voice = synth_wavespeed(text, raw_mp3)
+        if voice:
             source = raw_mp3
-            used_voice = EDGE_VOICE[0]
+            used_voice = f"wavespeed-{voice}"
         else:
-            state["edge_dead"] = True
+            state["wavespeed_dead"] = True
+
+    if source is None:
+        if os.path.exists(raw_mp3):
+            os.remove(raw_mp3)
+        if synth_google(text, raw_mp3):
+            source = raw_mp3
+            used_voice = "google-ru"
 
     if source is None:
         subprocess.run(
@@ -332,13 +343,10 @@ def make_audio(text, index, state):
         f.write(used_voice + "\n")
     print(f"Голос {index}: {used_voice}")
 
-    # Мягче высокие, чуть теплее середина, спокойный темп — дикторская подача.
     subprocess.run(
         [
             "ffmpeg", "-y", "-loglevel", "error", "-i", source,
-            "-af",
-            "atempo=0.95,equalizer=f=3500:t=q:w=1.5:g=-2.5,equalizer=f=250:t=q:w=1.0:g=1.2,"
-            "lowpass=f=9500,apad=pad_dur=0.9,aresample=44100",
+            "-af", "apad=pad_dur=0.8,aresample=44100",
             "-ac", "2", "-c:a", "libmp3lame", "-q:a", "2", mp3,
         ],
         check=True,
@@ -401,7 +409,7 @@ def main():
 
     segments = []
     audios = []
-    state = {"edge_dead": False}
+    state = {"wavespeed_dead": False}
     for i, (scene, scene_path) in enumerate(zip(SCENES, scenes), start=1):
         audio = make_audio(scene["voice"], i, state)
         seg, dur = make_segment(scene_path, audio, i)
