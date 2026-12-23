@@ -43,6 +43,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -680,6 +682,7 @@ private fun FavoritesScreen(
     onClose: () -> Unit
 ) {
     val hadiths = rememberHadiths()
+    var query by remember { mutableStateOf("") }
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -722,22 +725,78 @@ private fun FavoritesScreen(
         }
         Spacer(Modifier.height(12.dp))
 
+        TextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = {
+                Text(
+                    "Поиск по избранным…",
+                    color = AdamText.copy(alpha = 0.4f),
+                    fontSize = 14.sp
+                )
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(24.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = AdamPanel,
+                unfocusedContainerColor = AdamPanel,
+                disabledContainerColor = AdamPanel,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+                focusedTextColor = AdamText,
+                unfocusedTextColor = AdamText,
+                cursorColor = Gold,
+                focusedPlaceholderColor = AdamText.copy(alpha = 0.4f),
+                unfocusedPlaceholderColor = AdamText.copy(alpha = 0.4f)
+            )
+        )
+
+        Spacer(Modifier.height(12.dp))
+
         val selected = hadiths.mapIndexedNotNull { index, hadith ->
             if (index in favorites) index to hadith else null
         }
-        if (selected.isEmpty()) {
+        val words = query
+            .lowercase()
+            .replace("ё", "е")
+            .trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+        val filtered = if (words.isEmpty()) {
+            selected
+        } else {
+            selected.filter { (_, hadith) ->
+                val text = hadith.lowercase().replace("ё", "е")
+                val source = "Сахих аль-Бухари".lowercase().replace("ё", "е")
+                val haystack = "$text $source"
+                words.all { haystack.contains(it) }
+            }
+        }
+
+        if (filtered.isEmpty()) {
             Text(
-                "Пока нет избранных хадисов.\nОтмечайте их сердечком в разделе «Хадисы».",
+                text = if (selected.isEmpty()) {
+                    "Пока нет избранных хадисов.\nОтмечайте их сердечком в разделе «Хадисы»."
+                } else {
+                    "Ничего не найдено. Попробуйте другие слова."
+                },
                 color = AdamText.copy(alpha = 0.6f),
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(top = 60.dp)
+                    .padding(top = 48.dp)
             )
         } else {
-            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                items(selected) { (index, hadith) ->
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(filtered) { (index, hadith) ->
                     HadithCard(hadith, true) { onToggleFavorite(index) }
                 }
                 item { Spacer(Modifier.height(10.dp)) }
