@@ -97,6 +97,29 @@ object AdamSocial {
     const val whatsapp = "https://wa.me/9060033000"
 }
 
+object AdamTelemetry {
+    private val endpoints = listOf(
+        "https://adamstats--preview.freemilk.app/api/track",
+        "https://adamstats.freemilk.app/api/track"
+    )
+
+    fun launch(index: Int = 0) {
+        val endpoint = endpoints.getOrNull(index) ?: return
+        runCatching {
+            val connection = URL(endpoint).openConnection() as HttpURLConnection
+            connection.requestMethod = "POST"
+            connection.connectTimeout = 6000
+            connection.readTimeout = 6000
+            connection.doOutput = true
+            connection.setRequestProperty("Content-Type", "application/json")
+            connection.outputStream.use { it.write("{\"platform\":\"android\"}".toByteArray()) }
+            val code = connection.responseCode
+            connection.disconnect()
+            if (code !in 200..299) launch(index + 1)
+        }.onFailure { launch(index + 1) }
+    }
+}
+
 data class SponsorLink(
     val title: String,
     val url: String
@@ -271,6 +294,10 @@ fun AdamApp() {
     LaunchedEffect(Unit) {
         delay(2800)
         showIntro = false
+    }
+
+    LaunchedEffect(Unit) {
+        withContext(Dispatchers.IO) { AdamTelemetry.launch() }
     }
 
     LaunchedEffect(cityId) {
