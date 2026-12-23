@@ -31,8 +31,11 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
@@ -214,6 +217,23 @@ fun AdamApp() {
     var now by remember { mutableStateOf(ZonedDateTime.now(ZoneId.of(city.zone))) }
     var showCityPicker by remember { mutableStateOf(false) }
     var showIntro by remember { mutableStateOf(true) }
+    var showSettings by remember { mutableStateOf(false) }
+    var showFavorites by remember { mutableStateOf(false) }
+    var favorites by remember {
+        mutableStateOf(
+            prefs.getStringSet("favorite_hadiths", emptySet())
+                ?.mapNotNull { it.toIntOrNull() }
+                ?.toSet()
+                ?: emptySet()
+        )
+    }
+
+    fun toggleFavorite(index: Int) {
+        favorites = if (index in favorites) favorites - index else favorites + index
+        prefs.edit()
+            .putStringSet("favorite_hadiths", favorites.map { it.toString() }.toSet())
+            .apply()
+    }
 
     LaunchedEffect(Unit) {
         delay(2800)
@@ -253,7 +273,7 @@ fun AdamApp() {
                 .padding(padding)
                 .padding(horizontal = 20.dp)
         ) {
-            header(city)
+            header(city, onOpenSettings = { showSettings = true })
             Spacer(Modifier.height(12.dp))
 
             when (tab) {
@@ -267,7 +287,11 @@ fun AdamApp() {
                     error = error,
                     onPickCity = { showCityPicker = true }
                 )
-                1 -> HadithsTab(modifier = Modifier.weight(1f))
+                1 -> HadithsTab(
+                    modifier = Modifier.weight(1f),
+                    favorites = favorites,
+                    onToggleFavorite = { toggleFavorite(it) }
+                )
                 2 -> TasbihTab(modifier = Modifier.weight(1f))
                 else -> DonateTab(modifier = Modifier.weight(1f))
             }
@@ -282,6 +306,39 @@ fun AdamApp() {
             exit = fadeOut(tween(450))
         ) {
             AdamIntro()
+        }
+
+        if (showSettings) {
+            SettingsScreen(
+                city = city,
+                favoritesCount = favorites.size,
+                onClose = { showSettings = false },
+                onPickCity = { showCityPicker = true },
+                onOpenAllHadiths = {
+                    showSettings = false
+                    tab = 1
+                },
+                onOpenFavorites = {
+                    showSettings = false
+                    showFavorites = true
+                },
+                onOpenTasbih = {
+                    showSettings = false
+                    tab = 2
+                },
+                onOpenDonate = {
+                    showSettings = false
+                    tab = 3
+                }
+            )
+        }
+
+        if (showFavorites) {
+            FavoritesScreen(
+                favorites = favorites,
+                onToggleFavorite = { toggleFavorite(it) },
+                onClose = { showFavorites = false }
+            )
         }
     }
 
@@ -299,7 +356,7 @@ fun AdamApp() {
 }
 
 @Composable
-private fun header(city: PrayerCity) {
+private fun header(city: PrayerCity, onOpenSettings: () -> Unit) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -317,6 +374,17 @@ private fun header(city: PrayerCity) {
         )
         Spacer(Modifier.weight(1f))
         Text(city.name, color = AdamText.copy(alpha = 0.6f), fontSize = 12.sp)
+        Spacer(Modifier.width(12.dp))
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(AdamPanel)
+                .clickable { onOpenSettings() },
+            contentAlignment = Alignment.Center
+        ) {
+            Text("⚙", color = Gold, fontSize = 16.sp)
+        }
     }
 }
 
@@ -505,26 +573,263 @@ private fun HadithOfDayCard() {
 }
 
 @Composable
-private fun HadithsTab(modifier: Modifier) {
+private fun HadithsTab(
+    modifier: Modifier,
+    favorites: Set<Int>,
+    onToggleFavorite: (Int) -> Unit
+) {
     val hadiths = rememberHadiths()
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
-        items(hadiths) { hadith ->
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(AdamPanel)
-                    .padding(14.dp)
-            ) {
-                Text(text = hadith, color = AdamText.copy(alpha = 0.9f), fontSize = 13.sp)
-                Spacer(Modifier.height(4.dp))
-                Text("Сахих аль-Бухари", color = AdamText.copy(alpha = 0.55f), fontSize = 11.sp)
-            }
+        itemsIndexed(hadiths) { index, hadith ->
+            HadithCard(hadith, index in favorites) { onToggleFavorite(index) }
         }
         item { Spacer(Modifier.height(10.dp)) }
+    }
+}
+
+@Composable
+private fun HadithCard(hadith: String, isFavorite: Boolean, onToggleFavorite: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(AdamPanel)
+            .padding(14.dp)
+    ) {
+        Text(text = hadith, color = AdamText.copy(alpha = 0.9f), fontSize = 13.sp)
+        Spacer(Modifier.height(6.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "Сахих аль-Бухари",
+                color = AdamText.copy(alpha = 0.55f),
+                fontSize = 11.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = if (isFavorite) "♥" else "♡",
+                color = Gold,
+                fontSize = 18.sp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onToggleFavorite() }
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun FavoritesScreen(
+    favorites: Set<Int>,
+    onToggleFavorite: (Int) -> Unit,
+    onClose: () -> Unit
+) {
+    val hadiths = rememberHadiths()
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AdamBackground)
+            .padding(horizontal = 20.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 22.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "‹",
+                color = Gold,
+                fontSize = 28.sp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onClose() }
+                    .padding(horizontal = 8.dp)
+            )
+            Text(
+                "Избранное",
+                color = AdamText,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                "Готово",
+                color = Gold,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { onClose() }
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+
+        val selected = hadiths.mapIndexedNotNull { index, hadith ->
+            if (index in favorites) index to hadith else null
+        }
+        if (selected.isEmpty()) {
+            Text(
+                "Пока нет избранных хадисов.\nОтмечайте их сердечком в разделе «Хадисы».",
+                color = AdamText.copy(alpha = 0.6f),
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 60.dp)
+            )
+        } else {
+            LazyColumn(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                items(selected) { (index, hadith) ->
+                    HadithCard(hadith, true) { onToggleFavorite(index) }
+                }
+                item { Spacer(Modifier.height(10.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SettingsScreen(
+    city: PrayerCity,
+    favoritesCount: Int,
+    onClose: () -> Unit,
+    onPickCity: () -> Unit,
+    onOpenAllHadiths: () -> Unit,
+    onOpenFavorites: () -> Unit,
+    onOpenTasbih: () -> Unit,
+    onOpenDonate: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AdamBackground)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 20.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 22.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "‹",
+                color = Gold,
+                fontSize = 28.sp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onClose() }
+                    .padding(horizontal = 8.dp)
+            )
+            Text(
+                "Настройки",
+                color = AdamText,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                "Готово",
+                color = Gold,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { onClose() }
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            )
+        }
+        Spacer(Modifier.height(16.dp))
+
+        SettingsSectionLabel("НАМАЗ")
+        SettingsGroup {
+            SettingsRow("📍", "Город для намаза", city.name, onPickCity)
+        }
+
+        SettingsSectionLabel("ХАДИСЫ")
+        SettingsGroup {
+            SettingsRow("📖", "Все хадисы", "28 хадисов", onOpenAllHadiths)
+            SettingsRow(
+                "❤",
+                "Избранное",
+                if (favoritesCount > 0) "$favoritesCount" else "пока пусто",
+                onOpenFavorites
+            )
+        }
+
+        SettingsSectionLabel("ТАСБИХ")
+        SettingsGroup {
+            SettingsRow("📿", "Тасбих", "Счётчик зикра", onOpenTasbih)
+        }
+
+        SettingsSectionLabel("ПОДДЕРЖАТЬ")
+        SettingsGroup {
+            SettingsRow("♡", "Поддержать Адама", "Пожертвование через СБП", onOpenDonate)
+        }
+
+        SettingsSectionLabel("О ПРИЛОЖЕНИИ")
+        SettingsGroup {
+            SettingsRow("☪", "Адам для Android", "Версия 1.4", {})
+        }
+
+        Spacer(Modifier.height(24.dp))
+    }
+}
+
+@Composable
+private fun SettingsSectionLabel(text: String) {
+    Text(
+        text = text,
+        color = Gold.copy(alpha = 0.9f),
+        fontSize = 11.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 2.sp,
+        modifier = Modifier.padding(top = 16.dp, bottom = 7.dp, start = 4.dp)
+    )
+}
+
+@Composable
+private fun SettingsGroup(content: @Composable ColumnScope.() -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(AdamPanel),
+        content = content
+    )
+}
+
+@Composable
+private fun SettingsRow(
+    emoji: String,
+    title: String,
+    subtitle: String,
+    onClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable { onClick() }
+            .padding(horizontal = 14.dp, vertical = 13.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(emoji, color = Gold, fontSize = 16.sp)
+        Spacer(Modifier.width(12.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(title, color = AdamText, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = AdamText.copy(alpha = 0.55f), fontSize = 11.sp)
+        }
+        Text("›", color = AdamText.copy(alpha = 0.5f), fontSize = 18.sp)
     }
 }
 
