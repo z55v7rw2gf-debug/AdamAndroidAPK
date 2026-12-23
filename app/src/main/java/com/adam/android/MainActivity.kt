@@ -107,6 +107,13 @@ data class Sponsor(
     val links: List<SponsorLink>
 )
 
+data class Dua(
+    val id: String,
+    val arabic: String,
+    val translation: String,
+    val source: String
+)
+
 // MARK: - Data
 
 data class PrayerCity(
@@ -233,7 +240,11 @@ fun AdamApp() {
     var showIntro by remember { mutableStateOf(true) }
     var showSettings by remember { mutableStateOf(false) }
     var showFavorites by remember { mutableStateOf(false) }
+    var showDuas by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+    var duaFavorites by remember {
+        mutableStateOf(prefs.getStringSet("favorite_duas", emptySet())?.toSet() ?: emptySet())
+    }
     var favorites by remember {
         mutableStateOf(
             prefs.getStringSet("favorite_hadiths", emptySet())
@@ -247,6 +258,13 @@ fun AdamApp() {
         favorites = if (index in favorites) favorites - index else favorites + index
         prefs.edit()
             .putStringSet("favorite_hadiths", favorites.map { it.toString() }.toSet())
+            .apply()
+    }
+
+    fun toggleDuaFavorite(id: String) {
+        duaFavorites = if (id in duaFavorites) duaFavorites - id else duaFavorites + id
+        prefs.edit()
+            .putStringSet("favorite_duas", duaFavorites)
             .apply()
     }
 
@@ -337,6 +355,10 @@ fun AdamApp() {
                     showSettings = false
                     showFavorites = true
                 },
+                onOpenDuas = {
+                    showSettings = false
+                    showDuas = true
+                },
                 onOpenTasbih = {
                     showSettings = false
                     tab = 2
@@ -362,6 +384,14 @@ fun AdamApp() {
 
         if (showAbout) {
             AboutScreen(onClose = { showAbout = false })
+        }
+
+        if (showDuas) {
+            DuaScreen(
+                favorites = duaFavorites,
+                onToggleFavorite = { toggleDuaFavorite(it) },
+                onClose = { showDuas = false }
+            )
         }
     }
 
@@ -560,6 +590,28 @@ private fun rememberHadiths(): List<String> {
                 .use { it.readText() }
             val array = JSONArray(text)
             List(array.length()) { array.getString(it) }
+        }.getOrDefault(emptyList())
+    }
+}
+
+@Composable
+private fun rememberDuas(): List<Dua> {
+    val context = LocalContext.current
+    return remember {
+        runCatching {
+            val text = context.assets.open("duas.json")
+                .bufferedReader()
+                .use { it.readText() }
+            val array = JSONArray(text)
+            List(array.length()) { index ->
+                val item = array.getJSONObject(index)
+                Dua(
+                    id = item.optString("id"),
+                    arabic = item.optString("arabic"),
+                    translation = item.optString("translation"),
+                    source = item.optString("source")
+                )
+            }.filter { it.id.isNotBlank() && it.arabic.isNotBlank() && it.translation.isNotBlank() }
         }.getOrDefault(emptyList())
     }
 }
@@ -806,6 +858,219 @@ private fun FavoritesScreen(
 }
 
 @Composable
+private fun DuaScreen(
+    favorites: Set<String>,
+    onToggleFavorite: (String) -> Unit,
+    onClose: () -> Unit
+) {
+    val duas = rememberDuas()
+    val context = LocalContext.current
+    var query by remember { mutableStateOf("") }
+
+    fun share(dua: Dua) {
+        val send = Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, "${dua.arabic}\n\n${dua.translation}\n\n${dua.source}")
+        }
+        runCatching {
+            context.startActivity(Intent.createChooser(send, "Поделиться"))
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(AdamBackground)
+            .padding(horizontal = 20.dp)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 22.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                "‹",
+                color = Gold,
+                fontSize = 28.sp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onClose() }
+                    .padding(horizontal = 8.dp)
+            )
+            Text(
+                "Дуа",
+                color = AdamText,
+                fontSize = 20.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier.weight(1f),
+                textAlign = TextAlign.Center
+            )
+            Text(
+                "Готово",
+                color = Gold,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { onClose() }
+                    .padding(horizontal = 6.dp, vertical = 6.dp)
+            )
+        }
+        Spacer(Modifier.height(12.dp))
+
+        TextField(
+            value = query,
+            onValueChange = { query = it },
+            modifier = Modifier.fillMaxWidth(),
+            placeholder = {
+                Text(
+                    "Поиск по дуа…",
+                    color = AdamText.copy(alpha = 0.4f),
+                    fontSize = 14.sp
+                )
+            },
+            singleLine = true,
+            shape = RoundedCornerShape(24.dp),
+            colors = TextFieldDefaults.colors(
+                focusedContainerColor = AdamPanel,
+                unfocusedContainerColor = AdamPanel,
+                disabledContainerColor = AdamPanel,
+                focusedIndicatorColor = Color.Transparent,
+                unfocusedIndicatorColor = Color.Transparent,
+                disabledIndicatorColor = Color.Transparent,
+                focusedTextColor = AdamText,
+                unfocusedTextColor = AdamText,
+                cursorColor = Gold,
+                focusedPlaceholderColor = AdamText.copy(alpha = 0.4f),
+                unfocusedPlaceholderColor = AdamText.copy(alpha = 0.4f)
+            )
+        )
+
+        Spacer(Modifier.height(12.dp))
+
+        val words = query
+            .lowercase()
+            .replace("ё", "е")
+            .trim()
+            .split(Regex("\\s+"))
+            .filter { it.isNotEmpty() }
+        val filtered = if (words.isEmpty()) {
+            duas
+        } else {
+            duas.filter { dua ->
+                val haystack = "${dua.arabic} ${dua.translation} ${dua.source}"
+                    .lowercase()
+                    .replace("ё", "е")
+                words.all { haystack.contains(it) }
+            }
+        }
+
+        if (filtered.isEmpty()) {
+            Text(
+                text = if (duas.isEmpty()) {
+                    "Дуа пока не загружены."
+                } else {
+                    "Ничего не найдено. Попробуйте другие слова."
+                },
+                color = AdamText.copy(alpha = 0.6f),
+                fontSize = 14.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 48.dp)
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                items(filtered, key = { it.id }) { dua ->
+                    DuaCard(
+                        dua = dua,
+                        isFavorite = dua.id in favorites,
+                        onToggleFavorite = { onToggleFavorite(dua.id) },
+                        onShare = { share(dua) }
+                    )
+                }
+                item { Spacer(Modifier.height(10.dp)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DuaCard(
+    dua: Dua,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit,
+    onShare: () -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(18.dp))
+            .background(AdamPanel)
+            .padding(14.dp)
+    ) {
+        Text(
+            text = dua.arabic,
+            color = AdamText.copy(alpha = 0.95f),
+            fontSize = 18.sp,
+            textAlign = TextAlign.End,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(8.dp))
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Gold.copy(alpha = 0.18f))
+        )
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = dua.translation,
+            color = AdamText.copy(alpha = 0.88f),
+            fontSize = 13.sp
+        )
+        Spacer(Modifier.height(8.dp))
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = dua.source,
+                color = AdamText.copy(alpha = 0.55f),
+                fontSize = 11.sp,
+                modifier = Modifier.weight(1f)
+            )
+            Text(
+                text = if (isFavorite) "♥" else "♡",
+                color = Gold,
+                fontSize = 18.sp,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable { onToggleFavorite() }
+                    .padding(horizontal = 6.dp, vertical = 2.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
+                text = "Поделиться",
+                color = Gold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { onShare() }
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun SettingsScreen(
     city: PrayerCity,
     favoritesCount: Int,
@@ -813,6 +1078,7 @@ private fun SettingsScreen(
     onPickCity: () -> Unit,
     onOpenAllHadiths: () -> Unit,
     onOpenFavorites: () -> Unit,
+    onOpenDuas: () -> Unit,
     onOpenTasbih: () -> Unit,
     onOpenDonate: () -> Unit,
     onOpenAbout: () -> Unit
@@ -882,6 +1148,11 @@ private fun SettingsScreen(
                 if (favoritesCount > 0) "$favoritesCount" else "пока пусто",
                 onOpenFavorites
             )
+        }
+
+        SettingsSectionLabel("ДУА")
+        SettingsGroup {
+            SettingsRow("🤲", "Дуа", "Из Корана и сунны", onOpenDuas)
         }
 
         SettingsSectionLabel("ТАСБИХ")
@@ -1274,12 +1545,14 @@ private fun AboutScreen(onClose: () -> Unit) {
     val features = listOf(
         "Время намаза и обратный отсчёт",
         "Хадисы и избранное",
+        "Дуа из Корана и сунны",
         "Тасбих",
         "Поддержка через СБП",
         "Спонсоры",
         "Настройки"
     )
     val changes = listOf(
+        "Экран «Дуа»",
         "Раздел «Спонсоры» на экране «Поддержать»",
         "Ссылки Instagram и WhatsApp",
         "Экран «Поддержать» без номера СБП",
@@ -1351,7 +1624,7 @@ private fun AboutScreen(onClose: () -> Unit) {
             Text("Версия $version", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "Адам — мусульманский помощник: намаз, хадисы, тасбих, поддержка и спонсоры.",
+                text = "Адам — мусульманский помощник: намаз, хадисы, дуа, тасбих, поддержка и спонсоры.",
                 color = AdamText.copy(alpha = 0.75f),
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center
