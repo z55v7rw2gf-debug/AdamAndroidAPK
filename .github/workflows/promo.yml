@@ -1,0 +1,48 @@
+name: Promo reel
+
+on:
+  push:
+    paths:
+      - 'promo/**'
+      - 'cover.svg'
+      - '.github/workflows/promo.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  reel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install tools
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin ffmpeg fonts-dejavu-core espeak-ng python3-pip
+          pip install --break-system-packages --quiet pillow edge-tts
+
+      - name: Render cover
+        run: |
+          mkdir -p promo_out
+          rsvg-convert --width 1080 --height 1920 cover.svg -o promo_out/cover.png
+
+      - name: Make animation with voice
+        run: python3 promo/make_promo.py
+
+      - name: Publish reel release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: reel
+          name: Adam Reel
+          make_latest: false
+          overwrite_files: true
+          files: promo_out/Adam-Reel.mp4
+
+      - name: Upload reel artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Adam-Reel
+          path: promo_out/Adam-Reel.mp4
