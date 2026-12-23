@@ -4,6 +4,7 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -82,6 +83,7 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import java.time.YearMonth
 import java.time.format.DateTimeFormatter
 
 // MARK: - Colors
@@ -185,40 +187,111 @@ object Aladhan {
         "Isha" to "Иша"
     )
 
-    fun fetchDay(city: PrayerCity, date: LocalDate): List<PrayerTime>? {
-        val day = date.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"))
-        val url = "https://api.aladhan.com/v1/timings/$day" +
-            "?latitude=${city.latitude}&longitude=${city.longitude}&method=1"
+    private fun fetchText(url: String): String {
         val connection = URL(url).openConnection() as HttpURLConnection
         connection.connectTimeout = 15000
         connection.readTimeout = 15000
         connection.setRequestProperty("Accept", "application/json")
         val text = connection.inputStream.bufferedReader().use { it.readText() }
         connection.disconnect()
+        return text
+    }
 
-        val timings = JSONObject(text)
-            .getJSONObject("data")
-            .getJSONObject("timings")
-        val zone = ZoneId.of(city.zone)
-
-        return names.mapNotNull { (key, name) ->
+    private fun parseDay(timings: JSONObject, date: LocalDate, zone: ZoneId): List<PrayerTime> =
+        names.mapNotNull { (key, name) ->
             val raw = timings.optString(key).substringBefore(" ").trim()
             val time = runCatching {
                 LocalTime.parse(raw, DateTimeFormatter.ofPattern("HH:mm"))
             }.getOrNull() ?: return@mapNotNull null
             PrayerTime(name = name, key = key, date = ZonedDateTime.of(date, time, zone))
         }
+
+    fun fetchDay(city: PrayerCity, date: LocalDate): List<PrayerTime>? {
+        val day = date.format(DateTimeFormatter.ofPattern("dd-MM-yyyy"))
+        val url = "https://api.aladhan.com/v1/timings/$day" +
+            "?latitude=${city.latitude}&longitude=${city.longitude}&method=1"
+        val text = fetchText(url)
+        val timings = JSONObject(text).getJSONObject("data").getJSONObject("timings")
+        return parseDay(timings, date, ZoneId.of(city.zone)).takeIf { it.isNotEmpty() }
+    }
+
+    fun fetchMonth(city: PrayerCity, month: YearMonth): List<PrayerTime>? {
+        val url = "https://api.aladhan.com/v1/calendar/${month.year}/${month.monthValue}" +
+            "?latitude=${city.latitude}&longitude=${city.longitude}&method=1"
+        val text = fetchText(url)
+        val data = JSONObject(text).optJSONArray("data") ?: return null
+        val zone = ZoneId.of(city.zone)
+        val result = mutableListOf<PrayerTime>()
+        for (index in 0 until data.length()) {
+            val day = data.optJSONObject(index) ?: continue
+            val timings = day.optJSONObject("timings") ?: continue
+            val gregorian = day.optJSONObject("date")?.optJSONObject("gregorian")?.optString("date") ?: continue
+            val date = runCatching {
+                LocalDate.parse(gregorian, DateTimeFormatter.ofPattern("dd-MM-yyyy"))
+            }.getOrNull() ?: continue
+            result += parseDay(timings, date, zone)
+        }
+        return result.takeIf { it.isNotEmpty() }
     }
 }
 
 object AdamRepository {
 
-    fun load(city: PrayerCity): List<PrayerTime> {
+    private const val CACHE_PREFIX = "prayer_cache_"
+
+    fun load(context: Context, city: PrayerCity): Pair<List<PrayerTime>, Boolean> {
         val zone = ZoneId.of(city.zone)
         val today = LocalDate.now(zone)
-        val days = listOf(today, today.plusDays(1)).mapNotNull { Aladhan.fetchDay(city, it) }
-        if (days.isEmpty()) error("empty")
-        return days.flatten()
+        val fetched = runCatching {
+            val current = YearMonth.from(today)
+            val months = listOf(current, current.plusMonths(1))
+                .flatMap { month ->
+                    runCatching { Aladhan.fetchMonth(city, month).orEmpty() }.getOrDefault(emptyList())
+                }
+                .filter { !it.date.toLocalDate().isBefore(today) }
+            if (months.isEmpty()) error("empty")
+            months
+        }.getOrNull()
+        if (!fetched.isNullOrEmpty()) {
+            saveCache(context, city.id, fetched)
+            return fetched to false
+        }
+        val cached = loadCache(context, city, today)
+        if (cached.isNotEmpty()) return cached to true
+        error("empty")
+    }
+
+    private fun saveCache(context: Context, cityId: String, times: List<PrayerTime>) {
+        val array = JSONArray()
+        times.forEach { prayer ->
+            array.put(JSONObject().apply {
+                put("time", prayer.date.toInstant().toEpochMilli())
+                put("name", prayer.name)
+                put("key", prayer.key)
+            })
+        }
+        context.getSharedPreferences("adam", Context.MODE_PRIVATE).edit()
+            .putString(CACHE_PREFIX + cityId, array.toString())
+            .apply()
+    }
+
+    private fun loadCache(context: Context, city: PrayerCity, today: LocalDate): List<PrayerTime> {
+        val raw = context.getSharedPreferences("adam", Context.MODE_PRIVATE)
+            .getString(CACHE_PREFIX + city.id, null) ?: return emptyList()
+        val zone = ZoneId.of(city.zone)
+        return runCatching {
+            val array = JSONArray(raw)
+            List(array.length()) { index ->
+                val item = array.getJSONObject(index)
+                PrayerTime(
+                    name = item.optString("name"),
+                    key = item.optString("key"),
+                    date = java.time.Instant.ofEpochMilli(item.optLong("time")).atZone(zone)
+                )
+            }
+                .filter { it.name.isNotBlank() && !it.date.toLocalDate().isBefore(today) }
+                .sortedBy { it.date }
+        }.getOrDefault(emptyList())
     }
 }
 
@@ -268,6 +341,7 @@ fun AdamApp() {
     var tab by remember { mutableStateOf(0) }
     var schedule by remember { mutableStateOf<List<PrayerTime>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var offline by remember { mutableStateOf(false) }
     var error by remember { mutableStateOf<String?>(null) }
     var now by remember { mutableStateOf(ZonedDateTime.now(ZoneId.of(city.zone))) }
     var showCityPicker by remember { mutableStateOf(false) }
@@ -315,12 +389,13 @@ fun AdamApp() {
         loading = true
         error = null
         val result = withContext(Dispatchers.IO) {
-            runCatching { AdamRepository.load(city) }
+            runCatching { AdamRepository.load(context.applicationContext, city) }
         }
-        result.onSuccess {
-            schedule = it
+        result.onSuccess { (loaded, fromCache) ->
+            schedule = loaded
+            offline = fromCache
             loading = false
-            PrayerNotifications.saveSchedule(context, city.name, it)
+            PrayerNotifications.saveSchedule(context, city.name, loaded)
         }.onFailure {
             error = "Не удалось загрузить время намаза. Проверьте интернет."
             loading = false
@@ -357,6 +432,7 @@ fun AdamApp() {
                     now = now,
                     loading = loading,
                     error = error,
+                    offline = offline,
                     onPickCity = { showCityPicker = true }
                 )
                 1 -> HadithsTab(
@@ -526,6 +602,7 @@ private fun PrayerTab(
     now: ZonedDateTime,
     loading: Boolean,
     error: String?,
+    offline: Boolean,
     onPickCity: () -> Unit
 ) {
     Column(modifier = modifier.fillMaxWidth()) {
@@ -545,6 +622,15 @@ private fun PrayerTab(
                 Text(city.name, color = Gold.copy(alpha = 0.85f), fontSize = 12.sp)
             }
             Text("›", color = AdamText.copy(alpha = 0.6f), fontSize = 18.sp)
+        }
+
+        if (offline && !loading) {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Нет интернета — показано сохранённое расписание",
+                color = AdamText.copy(alpha = 0.6f),
+                fontSize = 12.sp
+            )
         }
 
         Spacer(Modifier.height(14.dp))
@@ -1089,6 +1175,9 @@ private fun SettingsScreen(
     var adhanEnabled by remember {
         mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_ADHAN, true))
     }
+    var adhanSound by remember {
+        mutableStateOf(PrayerNotifications.adhanSound(context))
+    }
 
     fun openUrl(url: String) {
         runCatching {
@@ -1165,6 +1254,58 @@ private fun SettingsScreen(
             ) { enabled ->
                 adhanEnabled = enabled
                 prefs.edit().putBoolean(PrayerNotifications.KEY_ADHAN, enabled).apply()
+            }
+            SettingsDivider()
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Text(
+                    "Звук азана",
+                    color = AdamText,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Spacer(Modifier.height(4.dp))
+                for (sound in 1..3) {
+                    val selected = adhanSound == sound
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .clickable {
+                                adhanSound = sound
+                                prefs.edit().putInt(PrayerNotifications.KEY_SOUND, sound).apply()
+                            }
+                            .padding(horizontal = 6.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text(
+                            "Вариант $sound · ${PrayerNotifications.adhanSoundTitle(sound)}",
+                            color = if (selected) Gold else AdamText.copy(alpha = 0.85f),
+                            fontSize = 14.sp,
+                            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (selected) {
+                            Text("✓", color = Gold, fontSize = 16.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "▶ Послушать",
+                    color = Gold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable {
+                            playAdhanPreview(context, PrayerNotifications.adhanResId(adhanSound))
+                        }
+                        .padding(horizontal = 10.dp, vertical = 6.dp)
+                )
             }
         }
 
@@ -1320,6 +1461,22 @@ private fun SettingsSwitchRow(
                 uncheckedTrackColor = AdamText.copy(alpha = 0.18f)
             )
         )
+    }
+}
+
+private var adhanPreviewPlayer: MediaPlayer? = null
+
+private fun playAdhanPreview(context: Context, resId: Int) {
+    runCatching {
+        adhanPreviewPlayer?.stop()
+        adhanPreviewPlayer?.release()
+        val player = MediaPlayer.create(context, resId) ?: return
+        adhanPreviewPlayer = player
+        player.setOnCompletionListener {
+            it.release()
+            if (adhanPreviewPlayer === it) adhanPreviewPlayer = null
+        }
+        player.start()
     }
 }
 
@@ -1653,7 +1810,9 @@ private fun AboutScreen(onClose: () -> Unit) {
 
     val features = listOf(
         "Время намаза и обратный отсчёт",
+        "Время намаза без интернета",
         "Уведомления о намазе и азан",
+        "Три варианта звука азана",
         "Хадисы и избранное",
         "Дуа из Корана и сунны",
         "Тасбих",
@@ -1662,6 +1821,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Время намаза без интернета и 3 варианта азана",
         "Уведомления о намазе и звук азана",
         "Вкладка «Дуа» в нижней панели",
         "Раздел «Спонсоры» на экране «Поддержать»",

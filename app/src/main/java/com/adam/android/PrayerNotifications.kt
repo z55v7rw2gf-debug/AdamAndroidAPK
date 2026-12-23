@@ -20,12 +20,13 @@ object PrayerNotifications {
     private const val PREFS = "adam"
     const val KEY_ENABLED = "prayer_notifications"
     const val KEY_ADHAN = "adhan_enabled"
+    const val KEY_SOUND = "adhan_sound"
     private const val KEY_SCHEDULE = "prayer_schedule_json"
     private const val CHANNEL_DEFAULT = "prayer_default"
-    private const val CHANNEL_ADHAN = "prayer_adhan"
+    private const val CHANNEL_ADHAN_PREFIX = "prayer_adhan_"
     private const val ACTION_PRAYER = "com.adam.android.PRAYER_TIME"
     private const val REQUEST_BASE = 4100
-    private const val MAX_SLOTS = 40
+    private const val MAX_SLOTS = 200
 
     private data class SavedPrayer(val time: Long, val name: String, val city: String)
 
@@ -37,6 +38,22 @@ object PrayerNotifications {
         context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
             .getBoolean(KEY_ADHAN, true)
 
+    fun adhanSound(context: Context): Int =
+        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+            .getInt(KEY_SOUND, 1).coerceIn(1, 3)
+
+    fun adhanResId(sound: Int): Int = when (sound) {
+        2 -> R.raw.adhan_2
+        3 -> R.raw.adhan_3
+        else -> R.raw.adhan_1
+    }
+
+    fun adhanSoundTitle(sound: Int): String = when (sound) {
+        2 -> "Раст"
+        3 -> "Короткий"
+        else -> "Хиджаз"
+    }
+
     fun ensureChannels(context: Context) {
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val plain = NotificationChannel(
@@ -47,23 +64,26 @@ object PrayerNotifications {
             description = "Напоминания о времени намаза"
             enableVibration(true)
         }
-        val adhan = NotificationChannel(
-            CHANNEL_ADHAN,
-            "Азан",
-            NotificationManager.IMPORTANCE_HIGH
-        ).apply {
-            description = "Уведомления о намазе со звуком азана"
-            enableVibration(true)
-            setSound(
-                Uri.parse("android.resource://${context.packageName}/${R.raw.adhan}"),
-                AudioAttributes.Builder()
-                    .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                    .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                    .build()
-            )
-        }
         manager.createNotificationChannel(plain)
-        manager.createNotificationChannel(adhan)
+        manager.deleteNotificationChannel("prayer_adhan")
+        for (sound in 1..3) {
+            val channel = NotificationChannel(
+                CHANNEL_ADHAN_PREFIX + sound,
+                "Азан · ${adhanSoundTitle(sound)}",
+                NotificationManager.IMPORTANCE_HIGH
+            ).apply {
+                description = "Уведомления о намазе со звуком азана (вариант ${adhanSoundTitle(sound)})"
+                enableVibration(true)
+                setSound(
+                    Uri.parse("android.resource://${context.packageName}/${adhanResId(sound)}"),
+                    AudioAttributes.Builder()
+                        .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .build()
+                )
+            }
+            manager.createNotificationChannel(channel)
+        }
     }
 
     fun saveSchedule(context: Context, cityName: String, times: List<PrayerTime>) {
@@ -156,7 +176,11 @@ object PrayerNotifications {
             return
         }
         ensureChannels(context)
-        val channel = if (adhanEnabled(context)) CHANNEL_ADHAN else CHANNEL_DEFAULT
+        val channel = if (adhanEnabled(context)) {
+            CHANNEL_ADHAN_PREFIX + adhanSound(context)
+        } else {
+            CHANNEL_DEFAULT
+        }
         val contentIntent = PendingIntent.getActivity(
             context,
             0,
