@@ -1,0 +1,122 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F8EBC8"/>
+      <stop offset="1" stop-color="#C9A45C"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0E4030"/>
+      <stop offset="1" stop-color="#072A1D"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <rect x="64" y="64" width="896" height="896" rx="198" fill="none" stroke="#0B3123" stroke-width="16"/>
+
+  <!-- Арка -->
+  <path d="M150 900 L150 470 Q150 330 300 280 Q390 130 512 92 Q634 130 724 280 Q874 330 874 470 L874 900"
+        fill="none" stroke="url(#gold)" stroke-width="14" stroke-linecap="round"/>
+
+  <!-- Полумесяц и звёзды -->
+  <path d="M512 120 A78 78 0 1 0 560 250 A62 62 0 1 1 512 120 Z" fill="url(#gold)"/>
+  <g fill="#F3E3B6">
+    <path d="M420 205 l6 14 14 6 -14 6 -6 14 -6 -14 -14 -6 14 -6 z"/>
+    <path d="M612 185 l5 12 12 5 -12 5 -5 12 -5 -12 -12 -5 12 -5 z"/>
+    <path d="M650 250 l4 9 9 4 -9 4 -4 9 -4 -9 -9 -4 9 -4 z"/>
+    <path d="M430 275 l4 9 9 4 -9 4 -4 9 -4 -9 -9 -4 9 -4 z"/>
+  </g>
+
+  <!-- Мечеть -->
+  <g fill="url(#gold)">
+    <path d="M384 512 Q384 372 512 328 Q640 372 640 512 Z"/>
+    <rect x="298" y="380" width="26" height="140" rx="8"/>
+    <path d="M311 360 Q295 360 311 336 Q327 360 311 360 Z"/>
+    <rect x="290" y="402" width="42" height="12" rx="6"/>
+    <rect x="700" y="380" width="26" height="140" rx="8"/>
+    <path d="M713 360 Q697 360 713 336 Q729 360 713 360 Z"/>
+    <rect x="692" y="402" width="42" height="12" rx="6"/>
+    <path d="M428 512 Q428 454 458 430 Q488 454 488 512 Z"/>
+    <path d="M536 512 Q536 454 566 430 Q596 454 596 512 Z"/>
+  </g>
+
+  <!-- Книга -->
+  <g>
+    <path d="M300 560 Q410 522 512 560 Q614 522 724 560 L748 640 Q620 606 512 648 Q404 606 276 640 Z" fill="url(#gold)"/>
+    <path d="M312 564 Q412 530 508 564 L508 622 Q410 588 306 620 Z" fill="#FBF6E6"/>
+    <path d="M712 564 Q612 530 516 564 L516 622 Q614 588 718 620 Z" fill="#FBF6E6"/>
+    <path d="M512 560 L512 646" stroke="#C9A45C" stroke-width="8"/>
+  </g>
+
+  <!-- Название -->
+  <text x="512" y="790" text-anchor="middle" font-family="DejaVu Serif, Serif" font-weight="bold"
+        font-size="185" fill="#F8F1DC" letter-spacing="6">Яхья</text>
+
+  <line x1="170" y1="838" x2="360" y2="838" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+  <line x1="664" y1="838" x2="854" y2="838" stroke="url(#gold)" stroke-width="6" stroke-linecap="round"/>
+  <text x="512" y="850" text-anchor="middle" font-family="DejaVu Sans, Sans" font-weight="bold"
+        font-size="50" fill="#F7F1DD" letter-spacing="3">мусульманский</text>
+  <text x="512" y="910" text-anchor="middle" font-family="DejaVu Sans, Sans" font-weight="bold"
+        font-size="50" fill="#F7F1DD" letter-spacing="3">помощник</text>
+
+  <!-- Нижние иконки -->
+  <g fill="url(#gold)" stroke="url(#gold)" stroke-width="0">
+    <!-- время намаза -->
+    <g transform="translate(66,932)">
+      <path d="M8 44 L8 26 Q8 12 24 8 Q40 12 40 26 L40 44 Z" stroke="none"/>
+      <circle cx="48" cy="42" r="16" fill="#0B3326" stroke="url(#gold)" stroke-width="4"/>
+      <path d="M48 32 L48 42 L55 46" fill="none" stroke="#F3E3B6" stroke-width="3" stroke-linecap="round"/>
+    </g>
+    <!-- азан -->
+    <g transform="translate(222,934)" fill="none" stroke="url(#gold)" stroke-width="6" stroke-linecap="round">
+      <path d="M6 26 L18 26 L38 8 L38 52 L18 34 L6 34 Z" fill="url(#gold)" stroke="none"/>
+      <path d="M48 18 Q58 30 48 42"/>
+      <path d="M58 8 Q74 30 58 52"/>
+    </g>
+    <!-- хадисы -->
+    <g transform="translate(388,936)">
+      <rect x="0" y="0" width="48" height="52" rx="7" fill="url(#gold)"/>
+      <line x1="10" y1="14" x2="38" y2="14" stroke="#0B3326" stroke-width="4"/>
+      <line x1="10" y1="26" x2="38" y2="26" stroke="#0B3326" stroke-width="4"/>
+      <line x1="10" y1="38" x2="28" y2="38" stroke="#0B3326" stroke-width="4"/>
+    </g>
+    <!-- дуа -->
+    <g transform="translate(548,932)">
+      <path d="M6 44 L6 20 Q6 8 16 12 L20 34 Z" fill="url(#gold)"/>
+      <path d="M42 44 L42 20 Q42 8 32 12 L28 34 Z" fill="url(#gold)"/>
+      <rect x="8" y="40" width="34" height="12" rx="6" fill="url(#gold)"/>
+    </g>
+    <!-- тасбих -->
+    <g transform="translate(704,932)" fill="none" stroke="url(#gold)" stroke-width="6">
+      <circle cx="26" cy="26" r="22"/>
+      <circle cx="26" cy="4" r="4" fill="url(#gold)" stroke="none"/>
+      <circle cx="45" cy="15" r="4" fill="url(#gold)" stroke="none"/>
+      <circle cx="45" cy="37" r="4" fill="url(#gold)" stroke="none"/>
+      <circle cx="26" cy="48" r="4" fill="url(#gold)" stroke="none"/>
+      <circle cx="7" cy="37" r="4" fill="url(#gold)" stroke="none"/>
+      <circle cx="7" cy="15" r="4" fill="url(#gold)" stroke="none"/>
+      <path d="M22 52 L22 60" stroke-width="5"/>
+    </g>
+    <!-- календарь -->
+    <g transform="translate(862,934)">
+      <rect x="0" y="6" width="46" height="44" rx="7" fill="none" stroke="url(#gold)" stroke-width="5"/>
+      <line x1="0" y1="20" x2="46" y2="20" stroke="url(#gold)" stroke-width="5"/>
+      <line x1="12" y1="0" x2="12" y2="10" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>
+      <line x1="34" y1="0" x2="34" y2="10" stroke="url(#gold)" stroke-width="5" stroke-linecap="round"/>
+      <circle cx="42" cy="44" r="13" fill="#0B3326" stroke="url(#gold)" stroke-width="4"/>
+      <path d="M42 36 L42 44 L48 48" fill="none" stroke="#F3E3B6" stroke-width="3" stroke-linecap="round"/>
+    </g>
+  </g>
+
+  <g font-family="DejaVu Sans, Sans" font-weight="bold" font-size="23" fill="#F7F1DD" text-anchor="middle">
+    <text x="105" y="1004">Время</text>
+    <text x="105" y="1022">намаза</text>
+    <text x="252" y="1010">Азан</text>
+    <text x="412" y="1010">Хадисы</text>
+    <text x="566" y="1010">Дуа</text>
+    <text x="728" y="1010">Тасбих</text>
+    <text x="895" y="972" font-size="0"> </text>
+    <text x="895" y="1004">Календарь</text>
+    <text x="895" y="1022" font-size="19">и напоминания</text>
+  </g>
+</svg>

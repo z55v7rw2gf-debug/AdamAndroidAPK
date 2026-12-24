@@ -1,0 +1,40 @@
+name: Render app icon
+
+on:
+  push:
+    paths:
+      - icon.svg
+      - .github/workflows/icon.yml
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  icon:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install renderer
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y librsvg2-bin fonts-dejavu-core
+
+      - name: Render PNG sizes
+        run: |
+          mkdir -p icons
+          for size in 1024 192 144 96 72 48; do
+            rsvg-convert --width $size --height $size icon.svg -o icons/icon-$size.png
+          done
+
+      - name: Commit icons
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add icons
+          if ! git diff --cached --quiet; then
+            git commit -m "Render app icon [skip ci]"
+            git push origin HEAD:main
+          fi
