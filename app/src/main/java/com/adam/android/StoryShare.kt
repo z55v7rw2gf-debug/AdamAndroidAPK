@@ -110,7 +110,7 @@ object StoryShare {
                 type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, uri)
                 putExtra(Intent.EXTRA_TEXT, fallbackText)
-                putExtra(Intent.EXTRA_SUBJECT, "Адам")
+                putExtra(Intent.EXTRA_SUBJECT, "Яхья")
                 clipData = ClipData.newRawUri("story", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
@@ -313,7 +313,7 @@ object StoryShare {
 
         val title = paintText(86f, true, GOLD, 0.16f)
         title.typeface = Typeface.create("serif", Typeface.BOLD)
-        drawCentered(canvas, "АДАМ", 254f, title)
+        drawCentered(canvas, "ЯХЬЯ", 254f, title)
 
         val subtitle = paintText(25f, true, Color.rgb(214, 210, 200), 0.1f)
         drawCentered(canvas, "МУСУЛЬМАНСКИЙ ПОМОЩНИК", 350f, subtitle)
@@ -324,7 +324,7 @@ object StoryShare {
 
     private fun drawFooter(canvas: Canvas) {
         val handle = paintText(28f, true, GOLD, 0.06f)
-        drawCentered(canvas, "@adam.namaz", 1704f, handle)
+        drawCentered(canvas, "@yahya.namaz", 1704f, handle)
     }
 
     private fun drawStory(blocks: List<Block>): Bitmap {

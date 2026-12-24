@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Собирает видео «Как установить Адама на Android» в стиле записи экрана Samsung (One UI)."""
+"""Собирает видео «Как установить Яхьи на Android» в стиле записи экрана Samsung (One UI)."""
 
 import math
 import os
@@ -21,7 +21,7 @@ SANS = os.path.join(FONT_DIR, "DejaVuSans.ttf")
 SANS_B = os.path.join(FONT_DIR, "DejaVuSans-Bold.ttf")
 SERIF = os.path.join(FONT_DIR, "DejaVuSerif-Bold.ttf")
 
-# Adam app colors
+# Яхья app colors
 ADAM_BG = (5, 21, 16)
 ADAM_PANEL = (13, 37, 27)
 ADAM_TEXT = (244, 241, 234)
@@ -38,13 +38,13 @@ UI_BLUE = (44, 105, 224)
 UI_RED = (224, 108, 108)
 
 SCENES = [
-    {"voice": "Ассаламу алейкум! Это Адам — мусульманский помощник. Сейчас по шагам расскажу, как скачать и установить его на Андроид."},
-    {"voice": "Шаг первый. Откройте ссылку в описании под роликом — она ведёт на страницу скачивания Адама. Прокрутите вниз до раздела файлов и нажмите на файл Adam точка apk."},
+    {"voice": "Ассаламу алейкум! Это Яхья — мусульманский помощник. Сейчас по шагам расскажу, как скачать и установить его на Андроид."},
+    {"voice": "Шаг первый. Откройте ссылку в описании под роликом — она ведёт на страницу скачивания Яхьи. Прокрутите вниз до раздела файлов и нажмите на файл Яхья точка apk."},
     {"voice": "Шаг второй. Подтвердите скачивание и дождитесь окончания загрузки. После этого файл появится в папке Загрузки или в уведомлении о загрузке."},
     {"voice": "Шаг третий. Нажмите на скачанный файл. Телефон попросит разрешить установку приложений из этого источника — включите переключатель, нажмите Назад и снова откройте файл."},
     {"voice": "Шаг четвёртый. Нажмите Установить. Если появится предупреждение об установке из неизвестного источника, выберите Всё равно установить. Когда установка завершится, нажмите Открыть."},
-    {"voice": "Шаг пятый. Выберите свой город для намаза и разрешите уведомления. Тогда Адам будет напоминать о времени каждого намаза и включать азан."},
-    {"voice": "Внутри Адама: время намаза, настоящий азан, дуа с транскрипцией, хадисы, тасбих, мусульманский календарь и напоминание о суре Аль-Кахф по пятницам. Всё бесплатно."},
+    {"voice": "Шаг пятый. Выберите свой город для намаза и разрешите уведомления. Тогда Яхья будет напоминать о времени каждого намаза и включать азан."},
+    {"voice": "Внутри Яхьи: время намаза, настоящий азан, дуа с транскрипцией, хадисы, тасбих, мусульманский календарь и напоминание о суре Аль-Кахф по пятницам. Всё бесплатно."},
     {"voice": "Вот и всё! Ссылка на скачивание — в описании под роликом. Баракаллаху фикум!"},
 ]
 
@@ -295,7 +295,7 @@ def home_base(has_adam=False):
     for name, bg, kind in icons:
         cells.append((name, bg, kind))
     if has_adam:
-        cells.append(("Адам", None, "adam"))
+        cells.append(("Яхья", None, "adam"))
     else:
         cells.append(("Погода", (38, 126, 216), "weather"))
 
@@ -370,10 +370,10 @@ def github_page():
     d.line([(40, 246), (190, 246)], fill=blue, width=5)
 
     d.text((40, 276), "‹ Releases", font=F(SANS_B, 30), fill=blue)
-    d.text((40, 336), "Adam APK 30", font=F(SANS_B, 58), fill=ink)
+    d.text((40, 336), "Yahya APK", font=F(SANS_B, 58), fill=ink)
     d.rounded_rectangle([40, 430, 236, 482], radius=25, fill=(218, 251, 225), outline=(130, 195, 148), width=2)
     ctext(d, 138, 438, "Latest", F(SANS_B, 28), (26, 100, 48))
-    d.text((262, 438), "build-30", font=F(SANS, 30), fill=grey)
+    d.text((262, 438), "latest", font=F(SANS, 30), fill=grey)
     d.text((40, 506), "github-actions released this 23 Dec", font=F(SANS, 28), fill=grey)
 
     d.rounded_rectangle([40, 566, W - 40, 820], radius=18, fill=(246, 248, 250), outline=line, width=2)
@@ -389,8 +389,8 @@ def github_page():
     rtext(d, W - 40, 906, "4", F(SANS, 36), grey)
 
     assets = [
-        ("Adam.apk", "15.8 MB", APK_PAGE_Y),
-        ("Adam-Cover.png", "187 KB", APK_PAGE_Y + 150),
+        ("Yahya.apk", "15.8 MB", APK_PAGE_Y),
+        ("Yahya-Cover.png", "187 KB", APK_PAGE_Y + 150),
         ("Source code (zip)", "", APK_PAGE_Y + 300),
         ("Source code (tar.gz)", "", APK_PAGE_Y + 450),
     ]
@@ -465,7 +465,7 @@ def notification_card(im, progress, completed):
         d.line([(cx - 17, cy - 4), (cx, cy + 12)], fill=(255, 255, 255, 255), width=9)
         d.line([(cx + 17, cy - 4), (cx, cy + 12)], fill=(255, 255, 255, 255), width=9)
         d.line([(cx - 25, cy + 26), (cx + 25, cy + 26)], fill=(255, 255, 255, 255), width=8)
-        d.text((200, CARD_Y + 44), "Adam.apk", font=F(SANS_B, 36), fill=(24, 26, 30, 255))
+        d.text((200, CARD_Y + 44), "Yahya.apk", font=F(SANS_B, 36), fill=(24, 26, 30, 255))
         if completed:
             sub = "Загрузка завершена · 15.8 МБ"
         else:
@@ -541,7 +541,7 @@ def install_prompt_base():
     d.rounded_rectangle([0, 1150, W, H], radius=56, fill=(250, 250, 252))
     ic = adam_icon(156)
     base.paste(ic, (int(W / 2 - 78), 1198), ic)
-    ctext(d, W / 2, 1376, "Adam", F(SANS_B, 44), UI_TEXT)
+    ctext(d, W / 2, 1376, "Яхья", F(SANS_B, 44), UI_TEXT)
     ctext(d, W / 2, 1440, "Установить приложение?", F(SANS, 34), UI_GREY)
     ctext(d, W / 2, 1492, "Приложение из неизвестного источника", F(SANS, 26), (150, 154, 162))
     d.text((540, 1640), "Отмена", font=F(SANS_B, 34), fill=UI_BLUE)
@@ -563,7 +563,7 @@ def warning_base():
     d = ImageDraw.Draw(im)
     d.rounded_rectangle([90, 620, W - 90, 1220], radius=44, fill=(252, 252, 253))
     y = cwrap(d, W / 2, 682, "Установить приложение из неизвестного источника?", F(SANS_B, 36), UI_TEXT, W - 180 - 110, 10)
-    y = cwrap(d, W / 2, y + 18, "Приложение Adam не проверено в Play Маркете. Всё равно установить?", F(SANS, 29), UI_GREY, W - 180 - 110, 10)
+    y = cwrap(d, W / 2, y + 18, "Приложение Яхья не проверено в Play Маркете. Всё равно установить?", F(SANS, 29), UI_GREY, W - 180 - 110, 10)
     d.text((408, 1128), "Отмена", font=F(SANS_B, 32), fill=UI_BLUE)
     d.text((614, 1128), "Всё равно установить", font=F(SANS_B, 32), fill=UI_BLUE)
     gesture_bar(im, dark_bg=False)
@@ -582,7 +582,7 @@ def installing_base():
     status_bar(im, dark_bg=False)
     ic = adam_icon(220)
     im.paste(ic, (int(W / 2 - 110), 590), ic)
-    ctext(d, W / 2, 846, "Adam", F(SANS_B, 46), UI_TEXT)
+    ctext(d, W / 2, 846, "Яхья", F(SANS_B, 46), UI_TEXT)
     ctext(d, W / 2, 920, "Установка…", F(SANS, 32), UI_GREY)
     d.rounded_rectangle([240, 1020, W - 240, 1048], radius=14, fill=(225, 228, 232))
     gesture_bar(im, dark_bg=False)
@@ -612,7 +612,7 @@ def installed_base():
     ic = adam_icon(220)
     im.paste(ic, (int(W / 2 - 110), 560), ic)
     ctext(d, W / 2, 824, "Приложение установлено", F(SANS_B, 42), UI_TEXT)
-    ctext(d, W / 2, 890, "Adam", F(SANS, 30), UI_GREY)
+    ctext(d, W / 2, 890, "Яхья", F(SANS, 30), UI_GREY)
     d.rounded_rectangle([110, 1530, 510, 1640], radius=55, outline=UI_BLUE, width=4)
     ctext(d, 310, 1558, "Готово", F(SANS_B, 34), UI_BLUE)
     d.rounded_rectangle([570, 1530, 970, 1640], radius=55, fill=UI_BLUE)
@@ -625,7 +625,7 @@ def installed_base():
 INSTALLED_OPEN_TAP = (770, 1585)
 
 
-# --- Adam app screens ---
+# --- Яхья app screens ---
 
 TAB_TITLES = ["Намаз", "Хадисы", "Тасбих", "Дуа"]
 TAB_X = [135, 405, 675, 945]
@@ -643,7 +643,7 @@ def app_header(im, city="Назрань"):
     ix, iy = cx + r * 0.42, cy - r * 0.30
     d.ellipse([ix - ir, iy - ir, ix + ir, iy + ir], fill=ADAM_BG)
     d.polygon(star_points(cx + r * 1.5, cy - r * 0.8, 10, 4, 5), fill=GOLD)
-    spaced(d, "АДАМ", 140, 122, F(SANS_B, 30), GOLD, 9)
+    spaced(d, "ЯХЬЯ", 140, 122, F(SANS_B, 30), GOLD, 9)
     rtext(d, W - 150, 124, city, F(SANS, 28), ADAM_TEXT)
     gx, gy = W - 80, 142
     d.ellipse([gx - 34, gy - 34, gx + 34, gy + 34], fill=ADAM_PANEL)
@@ -918,12 +918,12 @@ def notif_perm_base():
     d.rounded_rectangle([80, 660, W - 80, 1240], radius=44, fill=(250, 250, 252))
     ic = adam_icon(96)
     im.paste(ic, (int(W / 2 - 48), 706), ic)
-    y = cwrap(d, W / 2, 838, "Разрешить приложению «Adam» отправлять уведомления?", F(SANS_B, 34), UI_TEXT, W - 160 - 100, 8)
+    y = cwrap(d, W / 2, 838, "Разрешить приложению «Яхья» отправлять уведомления?", F(SANS_B, 34), UI_TEXT, W - 160 - 100, 8)
     cwrap(
         d,
         W / 2,
         y + 14,
-        "Адам будет напоминать о времени намаза, азане, дуа после азана и суре «Аль-Кахф» по пятницам.",
+        "Яхья будет напоминать о времени намаза, азане, дуа после азана и суре «Аль-Кахф» по пятницам.",
         F(SANS, 27),
         UI_GREY,
         W - 160 - 90,
@@ -955,7 +955,7 @@ def intro_base():
     d.line(oct_pts + [oct_pts[0]], fill=GOLD, width=6, joint="curve")
     d.ellipse([cx + r * 1.38 - 7, cy - r * 0.56 - 7, cx + r * 1.38 + 7, cy - r * 0.56 + 7], fill=GOLD)
 
-    spaced(d, "АДАМ", 246, 1086, F(SERIF, 126), GOLD, 46)
+    spaced(d, "ЯХЬЯ", 246, 1086, F(SERIF, 126), GOLD, 46)
     ctext(d, W / 2, 1278, "МУСУЛЬМАНСКИЙ ПОМОЩНИК", F(SANS, 36), (170, 176, 170))
     d.line([(360, 1372), (500, 1372)], fill=GOLD, width=3)
     d.line([(580, 1372), (720, 1372)], fill=GOLD, width=3)
@@ -1314,7 +1314,7 @@ def main():
         check=True,
     )
 
-    final = os.path.join(OUT, "Adam-Install.mp4")
+    final = os.path.join(OUT, "Yahya-Install.mp4")
     subprocess.run(
         [
             "ffmpeg", "-y", "-loglevel", "error",

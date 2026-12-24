@@ -183,7 +183,7 @@ fun AdamIntro() {
                 modifier = Modifier.graphicsLayer { alpha = appear }
             ) {
                 Text(
-                    text = "АДАМ",
+                    text = "ЯХЬЯ",
                     color = Gold,
                     fontSize = 34.sp,
                     fontWeight = FontWeight.Bold,

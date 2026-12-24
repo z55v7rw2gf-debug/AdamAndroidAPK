@@ -560,7 +560,7 @@ private fun header(city: PrayerCity, onOpenSettings: () -> Unit) {
         Text("☪", color = Gold, fontSize = 18.sp)
         Spacer(Modifier.width(8.dp))
         Text(
-            text = "АДАМ",
+            text = "ЯХЬЯ",
             color = Gold.copy(alpha = 0.9f),
             fontSize = 14.sp,
             fontWeight = FontWeight.SemiBold,
@@ -1499,12 +1499,12 @@ private fun SettingsScreen(
 
         SettingsSectionLabel("ПОДДЕРЖАТЬ")
         SettingsGroup {
-            SettingsRow("♡", "Поддержать Адама", "Пожертвование через СБП", onOpenDonate)
+            SettingsRow("♡", "Поддержать Яхью", "Пожертвование через СБП", onOpenDonate)
         }
 
         SettingsSectionLabel("О ПРИЛОЖЕНИИ")
         SettingsGroup {
-            SettingsRow("☪", "О Адаме", "Версия и изменения", onOpenAbout)
+            SettingsRow("☪", "О Яхье", "Версия и изменения", onOpenAbout)
         }
 
         Spacer(Modifier.height(24.dp))
@@ -1813,7 +1813,7 @@ private fun DonateTab(modifier: Modifier) {
         Text("☪", color = Gold, fontSize = 44.sp)
         Spacer(Modifier.height(10.dp))
         Text(
-            text = "Поддержать Адама",
+            text = "Поддержать Яхью",
             color = AdamText,
             fontSize = 22.sp,
             fontWeight = FontWeight.SemiBold
@@ -1993,6 +1993,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Новое имя — Яхья",
         "Настройка компаса киблы",
         "Поделиться дуа и хадисом в любом мессенджере",
         "Компас киблы и адреса центральных мечетей",
@@ -2045,7 +2046,7 @@ private fun AboutScreen(onClose: () -> Unit) {
                     .padding(horizontal = 8.dp)
             )
             Text(
-                "О Адаме",
+                "О Яхье",
                 color = AdamText,
                 fontSize = 20.sp,
                 fontWeight = FontWeight.SemiBold,
@@ -2076,12 +2077,12 @@ private fun AboutScreen(onClose: () -> Unit) {
         ) {
             Text("☪", color = Gold, fontSize = 44.sp)
             Spacer(Modifier.height(8.dp))
-            Text("Адам", color = AdamText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
+            Text("Яхья", color = AdamText, fontSize = 22.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(4.dp))
             Text("Версия $version", color = Gold, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(10.dp))
             Text(
-                text = "Адам — мусульманский помощник: намаз, хадисы, дуа, тасбих, поддержка и спонсоры.",
+                text = "Яхья — мусульманский помощник: намаз, хадисы, дуа, тасбих, поддержка и спонсоры.",
                 color = AdamText.copy(alpha = 0.75f),
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center
@@ -2133,7 +2134,7 @@ private fun AboutScreen(onClose: () -> Unit) {
             Spacer(Modifier.height(8.dp))
             Text(
                 text = if (sponsorNames.isEmpty()) {
-                    "Спасибо всем, кто поддерживает Адама!"
+                    "Спасибо всем, кто поддерживает Яхью!"
                 } else {
                     sponsorNames
                 },

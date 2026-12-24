@@ -37,7 +37,10 @@ import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -176,6 +179,7 @@ private fun rememberHeading(): Float? {
 @Composable
 private fun CompassDial(heading: Float?, qiblaBearing: Float) {
     val h = heading ?: 0f
+    val textMeasurer = rememberTextMeasurer()
     Box(
         modifier = Modifier.size(340.dp),
         contentAlignment = Alignment.Center
@@ -212,40 +216,21 @@ private fun CompassDial(heading: Float?, qiblaBearing: Float) {
                         strokeWidth = if (isMajor) 3.dp.toPx() else 2.dp.toPx()
                     )
                 }
+                for (deg in 0 until 360 step 30) {
+                    val isMajor = deg % 90 == 0
+                    val style = TextStyle(
+                        color = if (isMajor) Gold else AdamText.copy(alpha = 0.55f),
+                        fontSize = if (isMajor) 15.sp else 12.sp,
+                        fontWeight = if (isMajor) FontWeight.Bold else FontWeight.Normal
+                    )
+                    val measured = textMeasurer.measure(deg.toString(), style)
+                    val rad = Math.toRadians(deg.toDouble())
+                    val radius = r - 44.dp.toPx()
+                    val x = center.x + sin(rad).toFloat() * radius - measured.size.width / 2f
+                    val y = center.y - cos(rad).toFloat() * radius - measured.size.height / 2f
+                    drawText(measured, topLeft = Offset(x, y))
+                }
             }
-            Text(
-                "С",
-                color = Gold,
-                fontSize = 20.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 26.dp)
-            )
-            Text(
-                "Ю",
-                color = AdamText.copy(alpha = 0.7f),
-                fontSize = 18.sp,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 26.dp)
-            )
-            Text(
-                "В",
-                color = AdamText.copy(alpha = 0.7f),
-                fontSize = 18.sp,
-                modifier = Modifier
-                    .align(Alignment.CenterEnd)
-                    .padding(end = 28.dp)
-            )
-            Text(
-                "З",
-                color = AdamText.copy(alpha = 0.7f),
-                fontSize = 18.sp,
-                modifier = Modifier
-                    .align(Alignment.CenterStart)
-                    .padding(start = 28.dp)
-            )
         }
 
         Canvas(

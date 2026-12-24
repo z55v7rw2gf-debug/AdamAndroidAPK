@@ -36,13 +36,13 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: reel
-          name: Adam Reel
+          name: Yahya Reel
           make_latest: false
           overwrite_files: true
-          files: promo_out/Adam-Reel.mp4
+          files: promo_out/Yahya-Reel.mp4
 
       - name: Upload reel artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Adam-Reel
-          path: promo_out/Adam-Reel.mp4
+          name: Yahya-Reel
+          path: promo_out/Yahya-Reel.mp4

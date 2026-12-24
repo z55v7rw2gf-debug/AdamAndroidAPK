@@ -38,30 +38,30 @@ jobs:
         run: gradle assembleRelease --no-daemon
 
       - name: Rename APK
-        run: cp app/build/outputs/apk/release/app-release.apk Adam.apk
+        run: cp app/build/outputs/apk/release/app-release.apk Yahya.apk
 
       - name: Make reel cover
         run: |
           sudo apt-get update
           sudo apt-get install -y librsvg2-bin
-          rsvg-convert --width 1080 --height 1920 cover.svg -o Adam-Cover.png
+          rsvg-convert --width 1080 --height 1920 cover.svg -o Yahya-Cover.png
 
       - name: Publish APK release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
-          name: Adam APK ${{ github.run_number }}
+          name: Yahya APK ${{ github.run_number }}
           make_latest: true
           overwrite_files: true
           files: |
-            Adam.apk
-            Adam-Cover.png
+            Yahya.apk
+            Yahya-Cover.png
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: Adam-APK
-          path: Adam.apk
+          name: Yahya-APK
+          path: Yahya.apk
 
       - name: Save signing key
         run: |
@@ -75,7 +75,7 @@ jobs:
 
       - name: Save reel cover
         run: |
-          git add Adam-Cover.png
+          git add Yahya-Cover.png
           if ! git diff --cached --quiet; then
             git config user.name "github-actions[bot]"
             git config user.email "41898282+github-actions[bot]@users.noreply.github.com"

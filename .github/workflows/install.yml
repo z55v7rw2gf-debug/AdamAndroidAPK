@@ -30,11 +30,11 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           tag_name: install
-          name: Adam Install Reel
+          name: Yahya Install Reel
           make_latest: false
           overwrite_files: true
           files: |
-            promo_install_out/Adam-Install.mp4
+            promo_install_out/Yahya-Install.mp4
             promo_install_out/preview_1.png
             promo_install_out/preview_2.png
             promo_install_out/preview_3.png
@@ -42,5 +42,5 @@ jobs:
       - name: Upload install reel artifact
         uses: actions/upload-artifact@v4
         with:
-          name: Adam-Install-Reel
-          path: promo_install_out/Adam-Install.mp4
+          name: Yahya-Install-Reel
+          path: promo_install_out/Yahya-Install.mp4
