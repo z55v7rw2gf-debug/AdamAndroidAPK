@@ -20,6 +20,7 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -65,7 +66,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
@@ -94,6 +97,8 @@ import java.time.format.DateTimeFormatter
 
 val Gold = Color(0xFFE9C375)
 val EmeraldAccent = Color(0xFF37A376)
+val BezlikieGreen = Color(0xFF2BD656)
+val BezlikieInk = Color(0xFF04140A)
 val AdamBackground = Color(0xFF051510)
 val AdamPanel = Color(0xFF0D251B)
 val AdamText = Color(0xFFF4F1EA)
@@ -1705,6 +1710,14 @@ private fun SettingsScreen(
         SettingsSectionLabel("ПОДДЕРЖАТЬ")
         SettingsGroup {
             SettingsRow("♡", "Поддержать Яхью", "Пожертвование через СБП", onOpenDonate)
+            SettingsDivider()
+            SettingsRow(
+                "💚",
+                "Помощь Безликим",
+                "Пожертвование на обновление приложения «Безликие»"
+            ) {
+                BezlikieSupport.open(context)
+            }
         }
 
         SettingsSectionLabel("О ПРИЛОЖЕНИИ")
@@ -2124,9 +2137,116 @@ private fun DonateTab(modifier: Modifier) {
 
         Spacer(Modifier.height(22.dp))
 
+        BezlikieCard()
+
+        Spacer(Modifier.height(22.dp))
+
         SponsorsSection()
 
         Spacer(Modifier.height(12.dp))
+    }
+}
+
+@Composable
+private fun BezlikieShield(modifier: Modifier = Modifier) {
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+        val shield = Path().apply {
+            moveTo(w * 0.5f, 0f)
+            lineTo(w * 0.94f, h * 0.16f)
+            lineTo(w * 0.94f, h * 0.5f)
+            quadraticTo(w * 0.9f, h * 0.82f, w * 0.5f, h)
+            quadraticTo(w * 0.1f, h * 0.82f, w * 0.06f, h * 0.5f)
+            lineTo(w * 0.06f, h * 0.16f)
+            close()
+        }
+        drawPath(shield, color = BezlikieGreen)
+        val check = Path().apply {
+            moveTo(w * 0.3f, h * 0.5f)
+            lineTo(w * 0.45f, h * 0.65f)
+            lineTo(w * 0.72f, h * 0.35f)
+        }
+        drawPath(
+            check,
+            color = BezlikieInk,
+            style = Stroke(width = w * 0.12f, cap = StrokeCap.Round, join = StrokeJoin.Round)
+        )
+    }
+}
+
+@Composable
+private fun BezlikieCard() {
+    val context = LocalContext.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(22.dp))
+            .background(Color(0xFF07100B))
+            .border(
+                width = 1.dp,
+                color = BezlikieGreen.copy(alpha = 0.35f),
+                shape = RoundedCornerShape(22.dp)
+            )
+            .padding(18.dp)
+    ) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            BezlikieShield(modifier = Modifier.size(42.dp))
+            Spacer(Modifier.width(12.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "ПОМОЩЬ БЕЗЛИКИМ",
+                    color = BezlikieGreen,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 1.5.sp
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = "Пожертвование Безликим",
+                    color = AdamText,
+                    fontSize = 17.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = "«Безликие» — благотворительная платформа: проверенные сборы и отчёты. Поддержите обновление приложения, чтобы помощь доходила до тех, кто в ней нуждается.",
+            color = AdamText.copy(alpha = 0.75f),
+            fontSize = 13.sp
+        )
+        Spacer(Modifier.height(14.dp))
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(50))
+                .background(BezlikieGreen)
+                .clickable { BezlikieSupport.open(context) }
+                .padding(vertical = 13.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Text(
+                text = "Пожертвовать",
+                color = BezlikieInk,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Spacer(Modifier.width(8.dp))
+            Text(
+                text = "→",
+                color = BezlikieInk,
+                fontSize = 16.sp,
+                fontWeight = FontWeight.Bold
+            )
+        }
+        Spacer(Modifier.height(8.dp))
+        Text(
+            text = "Откроется приложение «Безликие», а если его нет — страница для скачивания.",
+            color = AdamText.copy(alpha = 0.45f),
+            fontSize = 11.sp
+        )
     }
 }
 
@@ -2263,10 +2383,12 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Дуа из Корана и сунны с транскрипцией",
         "Тасбих",
         "Поддержка через СБП",
+        "Помощь Безликим",
         "Спонсоры",
         "Настройки"
     )
     val changes = listOf(
+        "Кнопка «Помощь Безликим» на экране «Поддержать» и в настройках",
         "Виджеты 2×2: обратный отсчёт до намаза и тасбих, экспорт и импорт данных",
         "Кнопка «Назад» возвращает на главный экран с временем намаза",
         "Выбор мечети для маршрута и новые мечети городов Ингушетии",
