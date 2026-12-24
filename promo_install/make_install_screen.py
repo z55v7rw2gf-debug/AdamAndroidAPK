@@ -783,8 +783,8 @@ def dua_base():
             d.text((84, ty), ln, font=F(SANS, 30), fill=(224, 221, 212))
             ty += 40
         d.text((84, y + h - 64), source, font=F(SANS, 24), fill=(150, 154, 148))
-        d.text((W - 190, y + h - 72), "♥", font=F(SANS, 38), fill=GOLD)
-        d.text((W - 130, y + h - 66), "Поделиться", font=F(SANS_B, 24), fill=GOLD)
+        d.text((W - 285, y + h - 74), "♥", font=F(SANS, 36), fill=GOLD)
+        rtext(d, W - 84, y + h - 66, "Поделиться", F(SANS_B, 24), GOLD)
         y += h + 24
 
     app_tabbar(im, 3)
@@ -853,7 +853,7 @@ def calendar_base():
             d.rounded_rectangle([cx - 42, cy - 34, cx + 42, cy + 58], radius=20, fill=(30, 58, 44), outline=GOLD, width=2)
         ctext(d, cx, cy - 26, str(day), F(SANS_B if day in holidays or day == 27 else SANS, 34), GOLD if day == 27 else color)
 
-    d.rounded_rectangle([36, 1042, W - 36, 1844], radius=28, fill=ADAM_PANEL)
+    d.rounded_rectangle([36, 1042, W - 36, 1560], radius=28, fill=ADAM_PANEL)
     d.text((76, 1078), "27 Раджаб 1447 г. по хиджре", font=F(SANS_B, 28), fill=GOLD)
     d.text((76, 1126), "Ночь Исра и Мирадж", font=F(SANS_B, 34), fill=UI_RED)
     y = lwrap(
