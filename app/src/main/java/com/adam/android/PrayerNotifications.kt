@@ -164,6 +164,7 @@ object PrayerNotifications {
             .apply()
         reschedule(context)
         AdamWidgetProvider.updateAll(context)
+        AdamWidgetSmallProvider.updateAll(context)
     }
 
     private fun loadSaved(context: Context): List<SavedPrayer> {
@@ -311,6 +312,7 @@ object PrayerNotifications {
 
         if (holidaysEnabled(context)) scheduleHolidays(context, alarmManager, exactAllowed, now)
         if (fastingEnabled(context)) scheduleFasting(context, alarmManager, exactAllowed, now)
+        AdamWidgetSmallProvider.updateAll(context)
     }
 
     private fun reminderTime(day: LocalDate): Long =

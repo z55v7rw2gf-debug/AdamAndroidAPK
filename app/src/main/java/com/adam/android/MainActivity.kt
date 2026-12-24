@@ -10,7 +10,9 @@ import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -558,6 +560,15 @@ fun AdamApp() {
                 onOpenAbout = {
                     showSettings = false
                     showAbout = true
+                },
+                onImported = {
+                    cityId = prefs.getString("city", cityId) ?: cityId
+                    favorites = prefs.getStringSet("favorite_hadiths", emptySet())
+                        ?.mapNotNull { it.toIntOrNull() }
+                        ?.toSet()
+                        ?: emptySet()
+                    duaFavorites = prefs.getStringSet("favorite_duas", emptySet())?.toSet()
+                        ?: emptySet()
                 }
             )
         }
@@ -1430,11 +1441,13 @@ private fun SettingsScreen(
     onOpenQibla: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenDonate: () -> Unit,
-    onOpenAbout: () -> Unit
+    onOpenAbout: () -> Unit,
+    onImported: () -> Unit
 ) {
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("adam", Context.MODE_PRIVATE)
     val hadithCount = rememberHadiths().size
+    var dataMessage by remember { mutableStateOf<String?>(null) }
     var prayerNotifications by remember {
         mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_ENABLED, true))
     }
@@ -1452,6 +1465,42 @@ private fun SettingsScreen(
     }
     var fastingEnabled by remember {
         mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_FASTING, false))
+    }
+    val exportLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        if (uri != null) {
+            val saved = runCatching {
+                context.contentResolver.openOutputStream(uri)?.use { stream ->
+                    stream.write(AdamBackup.exportJson(context).toByteArray(Charsets.UTF_8))
+                }
+                true
+            }.getOrDefault(false)
+            dataMessage = if (saved) "Файл сохранён" else "Не удалось сохранить файл"
+        }
+    }
+    val importLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri != null) {
+            val text = runCatching {
+                context.contentResolver.openInputStream(uri)?.use { stream ->
+                    stream.readBytes().toString(Charsets.UTF_8)
+                }
+            }.getOrNull()
+            if (text != null && AdamBackup.importJson(context, text)) {
+                prayerNotifications = prefs.getBoolean(PrayerNotifications.KEY_ENABLED, true)
+                adhanEnabled = prefs.getBoolean(PrayerNotifications.KEY_ADHAN, true)
+                duaEnabled = prefs.getBoolean(PrayerNotifications.KEY_DUA, false)
+                fridayEnabled = prefs.getBoolean(PrayerNotifications.KEY_FRIDAY, true)
+                holidaysEnabled = prefs.getBoolean(PrayerNotifications.KEY_HOLIDAYS, true)
+                fastingEnabled = prefs.getBoolean(PrayerNotifications.KEY_FASTING, false)
+                onImported()
+                dataMessage = "Данные импортированы"
+            } else {
+                dataMessage = "Не удалось прочитать файл"
+            }
+        }
     }
 
     fun openUrl(url: String) {
@@ -1633,6 +1682,26 @@ private fun SettingsScreen(
             SettingsRow("📿", "Тасбих", "Счётчик зикра", onOpenTasbih)
         }
 
+        SettingsSectionLabel("ДАННЫЕ")
+        SettingsGroup {
+            SettingsRow("⬆", "Экспорт данных", "Избранное, город и настройки в файл") {
+                exportLauncher.launch("yahya-backup.json")
+            }
+            SettingsDivider()
+            SettingsRow("⬇", "Импорт данных", "Восстановить избранное и настройки из файла") {
+                importLauncher.launch(arrayOf("*/*"))
+            }
+            if (dataMessage != null) {
+                SettingsDivider()
+                Text(
+                    text = dataMessage.orEmpty(),
+                    color = Gold,
+                    fontSize = 12.sp,
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 10.dp)
+                )
+            }
+        }
+
         SettingsSectionLabel("ПОДДЕРЖАТЬ")
         SettingsGroup {
             SettingsRow("♡", "Поддержать Яхью", "Пожертвование через СБП", onOpenDonate)
@@ -1795,6 +1864,7 @@ private fun TasbihTab(modifier: Modifier) {
 
     fun save() {
         prefs.edit().putInt("tasbih_goal", goal).putInt("tasbih_count", count).apply()
+        AdamTasbihWidgetProvider.updateAll(context)
     }
 
     val phrases = listOf("Субхана-Ллах", "Альхамдулиллях", "Аллаху Акбар")
@@ -2197,6 +2267,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Виджеты 2×2: обратный отсчёт до намаза и тасбих, экспорт и импорт данных",
         "Кнопка «Назад» возвращает на главный экран с временем намаза",
         "Выбор мечети для маршрута и новые мечети городов Ингушетии",
         "Виджет с намазом и хадисом дня, напоминания о праздниках и посте, тасбих после намаза",
