@@ -687,7 +687,7 @@ def prayer_base(city="Назрань"):
         if i == 3:
             d.rounded_rectangle([64, y - 12, W - 64, y + 126], radius=22, fill=(20, 54, 38))
         d.text((100, y + 20), name, font=F(SANS_B, 34), fill=ADAM_TEXT)
-        rtext(d, W - 100, y + 20, tm, font=F(SANS_B, 36), GOLD)
+        rtext(d, W - 100, y + 20, tm, font=F(SANS_B, 36), fill=GOLD)
         if i < len(times) - 1:
             d.line([(100, y + 138), (W - 100, y + 138)], fill=(28, 54, 42), width=2)
 
