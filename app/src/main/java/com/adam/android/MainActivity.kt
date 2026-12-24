@@ -9,6 +9,7 @@ import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -452,6 +453,21 @@ fun AdamApp() {
     }
 
     val next = schedule.firstOrNull { it.date.isAfter(now) }
+
+    BackHandler(
+        enabled = showSettings || showFavorites || showDonate || showAbout ||
+            showCalendar || showQibla || tab != 0
+    ) {
+        when {
+            showQibla -> showQibla = false
+            showCalendar -> showCalendar = false
+            showAbout -> showAbout = false
+            showDonate -> showDonate = false
+            showFavorites -> showFavorites = false
+            showSettings -> showSettings = false
+            tab != 0 -> tab = 0
+        }
+    }
 
     Box(modifier = Modifier.fillMaxSize()) {
         Scaffold(containerColor = AdamBackground) { padding ->
@@ -2181,6 +2197,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Кнопка «Назад» возвращает на главный экран с временем намаза",
         "Выбор мечети для маршрута и новые мечети городов Ингушетии",
         "Виджет с намазом и хадисом дня, напоминания о праздниках и посте, тасбих после намаза",
         "Хадис о салавате в пятницу и напоминание",
