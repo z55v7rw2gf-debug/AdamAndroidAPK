@@ -61,7 +61,8 @@ import kotlinx.coroutines.withContext
 
 data class CentralMosque(
     val name: String,
-    val address: String
+    val address: String,
+    val city: String = ""
 )
 
 object QiblaInfo {
@@ -374,8 +375,11 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
     val builtInMosques = remember(city.id, remoteVersion) {
         MosqueStore.builtIn(context, city.id)
     }
+    val customMosques = remember(city.id, customMosquesVersion) {
+        MosqueStore.custom(context, city.id)
+    }
     val mosques = remember(city.id, customMosquesVersion, remoteVersion) {
-        builtInMosques + MosqueStore.custom(context, city.id)
+        MosqueStore.sortedForPicker(MosqueStore.all(context, city.id), city.name)
     }
     var selectedMosqueIndex by remember(city.id) {
         mutableStateOf(prefs.getInt("mosque_${city.id}", 0))
@@ -500,7 +504,7 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
                 )
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "${city.name}, ${mosque.address}",
+                    text = "${mosque.city.ifBlank { city.name }}, ${mosque.address}",
                     color = AdamText.copy(alpha = 0.75f),
                     fontSize = 14.sp
                 )
@@ -664,7 +668,9 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
                         .verticalScroll(rememberScrollState())
                 ) {
                     mosques.forEachIndexed { index, item ->
-                        val isCustom = index >= builtInMosques.size
+                        val isCustom = customMosques.any {
+                            it.name == item.name && it.address == item.address && it.city == item.city
+                        }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -757,6 +763,7 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
     }
 
     if (showAddMosque) {
+        var newCity by remember { mutableStateOf(city.name) }
         var newName by remember { mutableStateOf("") }
         var newAddress by remember { mutableStateOf("") }
         AlertDialog(
@@ -767,6 +774,31 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
             title = { Text("Своя мечеть") },
             text = {
                 Column {
+                    Text(
+                        text = "Город или село",
+                        color = AdamText.copy(alpha = 0.6f),
+                        fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    TextField(
+                        value = newCity,
+                        onValueChange = { newCity = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = AdamBackground,
+                            unfocusedContainerColor = AdamBackground,
+                            disabledContainerColor = AdamBackground,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent,
+                            focusedTextColor = AdamText,
+                            unfocusedTextColor = AdamText,
+                            cursorColor = Gold
+                        )
+                    )
+                    Spacer(Modifier.height(12.dp))
                     Text(
                         text = "Название мечети",
                         color = AdamText.copy(alpha = 0.6f),
@@ -821,11 +853,13 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
             confirmButton = {
                 TextButton(
                     onClick = {
+                        val cityText = newCity.trim().ifBlank { city.name }
                         val name = newName.trim()
                         val address = newAddress.trim()
                         if (name.isNotBlank()) {
                             val newIndex = mosques.size
-                            MosqueStore.add(context, city.id, name, address)
+                            MosqueStore.add(context, city.id, cityText, name, address)
+                            Thread { MosqueStore.submit(context.applicationContext, cityText, name, address) }.start()
                             customMosquesVersion++
                             selectedMosqueIndex = newIndex
                             prefs.edit().putInt("mosque_${city.id}", newIndex).apply()
