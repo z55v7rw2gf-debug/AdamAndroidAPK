@@ -923,6 +923,7 @@ private fun HadithCard(
     isFavorite: Boolean,
     onToggleFavorite: () -> Unit
 ) {
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -946,6 +947,17 @@ private fun HadithCard(
                 fontSize = 11.sp,
                 modifier = Modifier.weight(1f)
             )
+            Text(
+                text = "Поделиться",
+                color = Gold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable { StoryShare.shareHadith(context, hadith, extra) }
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            )
+            Spacer(Modifier.width(4.dp))
             Text(
                 text = if (isFavorite) "♥" else "♡",
                 color = Gold,
@@ -1107,24 +1119,7 @@ private fun DuaTab(
     var query by remember { mutableStateOf("") }
 
     fun share(dua: Dua) {
-        val body = buildString {
-            append(dua.arabic)
-            if (dua.transcription.isNotBlank()) {
-                append("\n\n")
-                append(dua.transcription)
-            }
-            append("\n\n")
-            append(dua.translation)
-            append("\n\n")
-            append(dua.source)
-        }
-        val send = Intent(Intent.ACTION_SEND).apply {
-            type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, body)
-        }
-        runCatching {
-            context.startActivity(Intent.createChooser(send, "Поделиться"))
-        }
+        StoryShare.shareDua(context, dua)
     }
 
     Column(modifier = modifier.fillMaxWidth()) {
@@ -1977,6 +1972,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Мусульманский календарь с праздниками",
         "Хадисы и избранное",
         "Дуа и зикр в хадисах с транскрипцией",
+        "Сторис для Инстаграма",
         "Дуа из Корана и сунны с транскрипцией",
         "Тасбих",
         "Поддержка через СБП",
@@ -1984,6 +1980,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Сторис для Инстаграма с дуа и хадисами",
         "Ещё больше дуа: 21 дуа из Корана и сунны",
         "Арабский текст и транскрипция дуа и зикра в хадисах",
         "Мусульманский календарь с праздниками и хадисами",
