@@ -42,7 +42,8 @@ class AdamWidgetSmallProvider : AppWidgetProvider() {
                 views.setTextViewText(R.id.widget_small_prayer, next.name)
                 views.setTextViewText(R.id.widget_small_time, next.timeText)
                 views.setViewVisibility(R.id.widget_small_countdown, View.VISIBLE)
-                views.setChronometerCountDown(R.id.widget_small_countdown, next.millis, null, true)
+                views.setChronometer(R.id.widget_small_countdown, next.millis, null, true)
+                views.setChronometerCountDown(R.id.widget_small_countdown, true)
             } else {
                 views.setTextViewText(R.id.widget_small_prayer, "Время намаза")
                 views.setTextViewText(R.id.widget_small_time, "Откройте приложение")
