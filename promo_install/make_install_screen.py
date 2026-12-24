@@ -114,6 +114,15 @@ def cwrap(d, cx, y, s, font, fill, maxw, gap=8):
     return y
 
 
+def lwrap(d, x, y, s, font, fill, maxw, gap=8):
+    lines = wrap(d, s, font, maxw)
+    lh = font.size + gap
+    for line in lines:
+        d.text((x, y), line, font=font, fill=fill)
+        y += lh
+    return y
+
+
 def spaced(d, s, x, y, font, fill, spacing):
     for ch in s:
         d.text((x, y), ch, font=font, fill=fill)
@@ -196,10 +205,9 @@ def internet_icon(size):
     d = ImageDraw.Draw(im)
     d.rounded_rectangle([0, 0, s - 1, s - 1], radius=int(s * 0.24), fill=(76, 88, 240))
     white = (255, 255, 255, 255)
-    cx, cy, r = s * 0.5, s * 0.5, s * 0.27
+    cx, cy, r = s * 0.5, s * 0.5, s * 0.22
     d.ellipse([cx - r, cy - r, cx + r, cy + r], outline=white, width=int(s * 0.055))
-    d.line([(s * 0.2, s * 0.68), (s * 0.8, s * 0.32)], fill=white, width=int(s * 0.065))
-    d.ellipse([s * 0.68, s * 0.24, s * 0.78, s * 0.34], fill=white)
+    d.ellipse([s * 0.17, s * 0.39, s * 0.83, s * 0.61], outline=white, width=int(s * 0.05))
     return im.resize((size, size), Image.LANCZOS)
 
 
@@ -635,7 +643,7 @@ def app_header(im, city="Назрань"):
     ix, iy = cx + r * 0.42, cy - r * 0.30
     d.ellipse([ix - ir, iy - ir, ix + ir, iy + ir], fill=ADAM_BG)
     d.polygon(star_points(cx + r * 1.5, cy - r * 0.8, 10, 4, 5), fill=GOLD)
-    spaced(d, "АДАМ", 126, 122, F(SANS_B, 30), GOLD, 9)
+    spaced(d, "АДАМ", 140, 122, F(SANS_B, 30), GOLD, 9)
     rtext(d, W - 150, 124, city, F(SANS, 28), ADAM_TEXT)
     gx, gy = W - 80, 142
     d.ellipse([gx - 34, gy - 34, gx + 34, gy + 34], fill=ADAM_PANEL)
@@ -814,7 +822,7 @@ def calendar_base():
     status_bar(im, dark_bg=True)
     d.line([(72, 122), (48, 146), (72, 170)], fill=GOLD, width=7, joint="curve")
     ctext(d, W / 2, 124, "Мусульманский календарь", F(SANS_B, 34), ADAM_TEXT)
-    d.text((W - 92, 128), "Готово", font=F(SANS_B, 28), fill=GOLD)
+    rtext(d, W - 48, 128, "Готово", F(SANS_B, 28), GOLD)
 
     d.text((90, 228), "‹", font=F(SANS_B, 52), fill=GOLD)
     d.text((966, 228), "›", font=F(SANS_B, 52), fill=GOLD)
@@ -828,7 +836,7 @@ def calendar_base():
     for i, day in enumerate(days):
         ctext(d, px1 + 14 + cell_w * i + cell_w / 2, py1 + 24, day, F(SANS, 24), (140, 146, 140))
 
-    holidays = {10: "Ашура", 27: "Исра и Мирадж"}
+    holidays = {27: "Исра и Мирадж"}
     grid_top = py1 + 82
     row_h = 126
     start_col = 3
@@ -848,7 +856,7 @@ def calendar_base():
     d.rounded_rectangle([36, 1042, W - 36, 1844], radius=28, fill=ADAM_PANEL)
     d.text((76, 1078), "27 Раджаб 1447 г. по хиджре", font=F(SANS_B, 28), fill=GOLD)
     d.text((76, 1126), "Ночь Исра и Мирадж", font=F(SANS_B, 34), fill=UI_RED)
-    y = cwrap(
+    y = lwrap(
         d,
         76,
         1180,
@@ -860,7 +868,7 @@ def calendar_base():
     )
     d.rounded_rectangle([76, y + 16, W - 76, y + 172], radius=22, fill=(7, 28, 20))
     d.text((104, y + 34), "ХАДИС", font=F(SANS_B, 20), fill=GOLD)
-    cwrap(
+    lwrap(
         d,
         104,
         y + 66,
@@ -996,43 +1004,44 @@ def scene_2(f):
 
 def scene_3(f):
     base = release_page_base(SCROLL_TARGET)
-    prog = ease(pp(f, 0.06, 0.50))
-    completed = f >= 0.54
-    im = notification_card(base, prog, completed)
-    if f >= 0.54 and f <= 0.90:
-        p = pp(f, 0.78, 0.90)
-        if p > 0:
-            im = with_touch(im, OPEN_BTN[0], OPEN_BTN[1], p)
-    return im
+    prog = ease(pp(f, 0.06, 0.36))
+    completed = f >= 0.40
+    return notification_card(base, prog, completed)
 
 
 def scene_4(f):
     off_im = permission_screen_base(False)
     on_im = permission_screen_base(True)
-    if f < 0.16:
+    done = browser_completed_base()
+    if f < 0.08:
+        im = done.copy()
+        return with_touch(im, OPEN_BTN[0], OPEN_BTN[1], pp(f, 0.02, 0.12))
+    if f < 0.14:
+        return Image.blend(done, off_im, ease(pp(f, 0.08, 0.14)))
+    if f < 0.30:
         return off_im.copy()
-    if f < 0.34:
-        k = ease(pp(f, 0.20, 0.30))
-        im = Image.blend(off_im, on_im, k) if 0 < k < 1 else (on_im.copy() if k >= 1 else off_im.copy())
-        if 0.16 <= f <= 0.30:
-            im = with_touch(im, TOGGLE_TAP[0], TOGGLE_TAP[1], pp(f, 0.16, 0.30))
+    if f < 0.46:
+        k = ease(pp(f, 0.30, 0.38))
+        im = Image.blend(off_im, on_im, k) if k < 1 else on_im.copy()
+        if f <= 0.44:
+            im = with_touch(im, TOGGLE_TAP[0], TOGGLE_TAP[1], pp(f, 0.28, 0.44))
         return im
-    if f < 0.42:
-        return on_im.copy()
-    if f < 0.52:
-        im = on_im.copy()
-        return with_touch(im, BACK_TAP[0], BACK_TAP[1], pp(f, 0.42, 0.52))
     if f < 0.60:
-        k = ease(pp(f, 0.52, 0.60))
-        return Image.blend(on_im, browser_completed_base(), k)
-    if f < 0.78:
-        im = browser_completed_base().copy()
-        if f >= 0.62:
-            im = with_touch(im, OPEN_BTN[0], OPEN_BTN[1], pp(f, 0.62, 0.76))
+        return on_im.copy()
+    if f < 0.70:
+        im = on_im.copy()
+        if f <= 0.68:
+            im = with_touch(im, BACK_TAP[0], BACK_TAP[1], pp(f, 0.56, 0.68))
         return im
-    if f < 0.84:
-        k = ease(pp(f, 0.78, 0.84))
-        return Image.blend(browser_completed_base(), install_prompt_base(), k)
+    if f < 0.76:
+        return Image.blend(on_im, done, ease(pp(f, 0.68, 0.76)))
+    if f < 0.92:
+        im = done.copy()
+        if 0.76 <= f <= 0.90:
+            im = with_touch(im, OPEN_BTN[0], OPEN_BTN[1], pp(f, 0.76, 0.90))
+        return im
+    if f < 0.97:
+        return Image.blend(done, install_prompt_base(), ease(pp(f, 0.90, 0.97)))
     return install_prompt_base().copy()
 
 
@@ -1040,60 +1049,57 @@ def scene_5(f):
     if f < 0.10:
         im = install_prompt_base().copy()
         if f >= 0.02:
-            im = with_touch(im, PROMPT_INSTALL_TAP[0], PROMPT_INSTALL_TAP[1], pp(f, 0.02, 0.10))
+            im = with_touch(im, PROMPT_INSTALL_TAP[0], PROMPT_INSTALL_TAP[1], pp(f, 0.02, 0.12))
         return im
-    if f < 0.14:
-        k = ease(pp(f, 0.10, 0.14))
-        return Image.blend(install_prompt_base(), warning_base(), k)
-    if f < 0.28:
+    if f < 0.16:
+        return Image.blend(install_prompt_base(), warning_base(), ease(pp(f, 0.10, 0.16)))
+    if f < 0.52:
         im = warning_base().copy()
-        if f >= 0.18:
-            im = with_touch(im, WARN_TAP[0], WARN_TAP[1], pp(f, 0.18, 0.28))
+        if f >= 0.36:
+            im = with_touch(im, WARN_TAP[0], WARN_TAP[1], pp(f, 0.36, 0.50))
         return im
-    if f < 0.32:
-        k = ease(pp(f, 0.28, 0.32))
-        return Image.blend(warning_base(), installing_base(), k)
-    if f < 0.64:
-        return installing_frame(f, 0.30, 0.63)
-    if f < 0.68:
-        k = ease(pp(f, 0.64, 0.68))
-        return Image.blend(installing_frame(1.0, 0.30, 0.63), installed_base(), k)
+    if f < 0.56:
+        return Image.blend(warning_base(), installing_base(), ease(pp(f, 0.52, 0.56)))
+    if f < 0.82:
+        return installing_frame(f, 0.56, 0.82)
+    if f < 0.86:
+        return Image.blend(installing_frame(1.0, 0.56, 0.82), installed_base(), ease(pp(f, 0.82, 0.86)))
     im = installed_base().copy()
-    if f <= 0.92:
-        im = with_touch(im, INSTALLED_OPEN_TAP[0], INSTALLED_OPEN_TAP[1], pp(f, 0.78, 0.92))
+    if f >= 0.88:
+        im = with_touch(im, INSTALLED_OPEN_TAP[0], INSTALLED_OPEN_TAP[1], pp(f, 0.88, 1.02))
     return im
 
 
 def scene_6(f):
-    if f < 0.12:
+    if f < 0.08:
         return intro_base().copy()
-    if f < 0.18:
-        return Image.blend(intro_base(), prayer_base(), ease(pp(f, 0.12, 0.18)))
-    if f < 0.30:
+    if f < 0.12:
+        return Image.blend(intro_base(), prayer_base(), ease(pp(f, 0.08, 0.12)))
+    if f < 0.24:
         im = prayer_base().copy()
-        if f >= 0.20:
-            im = with_touch(im, CITY_HEADER_TAP[0], CITY_HEADER_TAP[1], pp(f, 0.20, 0.30))
+        if f >= 0.14:
+            im = with_touch(im, CITY_HEADER_TAP[0], CITY_HEADER_TAP[1], pp(f, 0.14, 0.26))
         return im
-    if f < 0.34:
-        return Image.blend(prayer_base(), city_modal_base(), ease(pp(f, 0.30, 0.34)))
-    if f < 0.46:
+    if f < 0.28:
+        return Image.blend(prayer_base(), city_modal_base(), ease(pp(f, 0.24, 0.28)))
+    if f < 0.44:
         im = city_modal_base().copy()
-        if f >= 0.36:
-            im = with_touch(im, CITY_TAP[0], CITY_TAP[1], pp(f, 0.36, 0.46))
+        if f >= 0.34:
+            im = with_touch(im, CITY_TAP[0], CITY_TAP[1], pp(f, 0.34, 0.46))
         return im
-    if f < 0.52:
-        return Image.blend(city_modal_base(), prayer_base(), ease(pp(f, 0.46, 0.52)))
-    if f < 0.58:
+    if f < 0.48:
+        return Image.blend(city_modal_base(), prayer_base(), ease(pp(f, 0.44, 0.48)))
+    if f < 0.54:
         return prayer_base().copy()
-    if f < 0.64:
-        return Image.blend(prayer_base(), notif_perm_base(), ease(pp(f, 0.58, 0.64)))
-    if f < 0.86:
+    if f < 0.60:
+        return Image.blend(prayer_base(), notif_perm_base(), ease(pp(f, 0.54, 0.60)))
+    if f < 0.88:
         im = notif_perm_base().copy()
         if f >= 0.74:
             im = with_touch(im, PERM_ALLOW_TAP[0], PERM_ALLOW_TAP[1], pp(f, 0.74, 0.88))
         return im
     if f < 0.92:
-        return Image.blend(notif_perm_base(), prayer_base(), ease(pp(f, 0.86, 0.92)))
+        return Image.blend(notif_perm_base(), prayer_base(), ease(pp(f, 0.88, 0.92)))
     return prayer_base().copy()
 
 
@@ -1258,8 +1264,9 @@ def render_scene(index, scene_fn, audio_path):
 
 
 PREVIEW_SHEETS = [
-    [(1, 0.15), (1, 0.90), (2, 0.85), (3, 0.90), (4, 0.28), (4, 0.90)],
-    [(5, 0.35), (5, 0.95), (6, 0.08), (6, 0.80), (7, 0.70), (8, 0.20)],
+    [(1, 0.15), (2, 0.85), (3, 0.90), (4, 0.40), (4, 0.95), (5, 0.65)],
+    [(5, 0.95), (6, 0.06), (6, 0.80), (7, 0.24), (7, 0.40), (7, 0.55)],
+    [(7, 0.72), (8, 0.20), (1, 0.50), (6, 0.52)],
 ]
 
 
