@@ -8,7 +8,7 @@ object BezlikieSupport {
 
     const val PACKAGE = "com.aliskhan.Bezlikie"
     const val FUNDRAISER_URL = "https://m.bezlikie.com/app/1XvLoSMKHG5uv2Wf7"
-    const val DOWNLOAD_URL = "https://new.bezlikie.com/"
+    const val DOWNLOAD_URL = "http://bezlikie.com/?utm_source=ig&utm_medium=social&utm_content=link_in_bio&fbclid=PAb21jcAWaGLhleHRuA2FlbQIxMQBwZG9mAnNydGMGYXBwX2lkDzU2NzA2NzM0MzM1MjQyNwABp8GgxXy4qcrpmDJDThHPSj5yqFW3f--g_NCdn7ZByJSHhSUx1wiOFVtb5kpQ_aem_m0Jrhpb37KCuYbLn2ddT4g"
 
     fun open(context: Context) {
         val pm = context.packageManager
