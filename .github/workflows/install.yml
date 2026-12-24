@@ -24,7 +24,7 @@ jobs:
           pip install --break-system-packages --quiet pillow gTTS
 
       - name: Make install tutorial with voice
-        run: python3 promo_install/make_install.py
+        run: python3 promo_install/make_install_screen.py
 
       - name: Publish install reel release
         uses: softprops/action-gh-release@v2
