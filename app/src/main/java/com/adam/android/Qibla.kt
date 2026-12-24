@@ -32,6 +32,7 @@ import androidx.compose.material3.TextField
 import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -55,6 +56,8 @@ import androidx.compose.ui.unit.sp
 import kotlin.math.cos
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class CentralMosque(
     val name: String,
@@ -362,9 +365,16 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
         if (value < -180f) value += 360f
         value
     }
-    val builtInMosques = QiblaInfo.mosques(city.id)
     var customMosquesVersion by remember { mutableStateOf(0) }
-    val mosques = remember(city.id, customMosquesVersion) {
+    var remoteVersion by remember { mutableStateOf(0) }
+    LaunchedEffect(city.id) {
+        val updated = withContext(Dispatchers.IO) { MosqueStore.refresh(context) }
+        if (updated) remoteVersion++
+    }
+    val builtInMosques = remember(city.id, remoteVersion) {
+        MosqueStore.builtIn(context, city.id)
+    }
+    val mosques = remember(city.id, customMosquesVersion, remoteVersion) {
         builtInMosques + MosqueStore.custom(context, city.id)
     }
     var selectedMosqueIndex by remember(city.id) {
