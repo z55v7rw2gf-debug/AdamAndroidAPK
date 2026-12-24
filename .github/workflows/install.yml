@@ -33,7 +33,10 @@ jobs:
           name: Adam Install Reel
           make_latest: false
           overwrite_files: true
-          files: promo_install_out/Adam-Install.mp4
+          files: |
+            promo_install_out/Adam-Install.mp4
+            promo_install_out/preview_1.png
+            promo_install_out/preview_2.png
 
       - name: Upload install reel artifact
         uses: actions/upload-artifact@v4

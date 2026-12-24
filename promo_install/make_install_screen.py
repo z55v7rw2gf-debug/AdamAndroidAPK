@@ -436,7 +436,10 @@ def browser_compose(page, scroll, full_page=True):
 
 
 def release_page_base(scroll=0):
-    return browser_compose(github_page(), scroll)
+    key = ("browser", int(scroll))
+    if key not in CACHE:
+        CACHE[key] = browser_compose(github_page(), scroll)
+    return CACHE[key]
 
 
 # --- notification card ---
@@ -849,7 +852,7 @@ def calendar_base():
         d,
         76,
         1180,
-        "Ночь перенесения и вознесения Пророка ﷺ: из Заповедной мечети в Мекке он был перенесён в Иерусалим и вознесён на небеса. В эту ночь были предписаны пять ежедневных намазов.",
+        "Ночь перенесения и вознесения Пророка: из Заповедной мечети в Мекке он был перенесён в Иерусалим и вознесён на небеса. В эту ночь были предписаны пять ежедневных намазов.",
         F(SANS, 26),
         (226, 224, 216),
         W - 160,
@@ -1254,7 +1257,27 @@ def render_scene(index, scene_fn, audio_path):
     return seg, dur
 
 
+PREVIEW_SHEETS = [
+    [(1, 0.15), (1, 0.90), (2, 0.85), (3, 0.90), (4, 0.28), (4, 0.90)],
+    [(5, 0.35), (5, 0.95), (6, 0.08), (6, 0.80), (7, 0.70), (8, 0.20)],
+]
+
+
+def save_previews():
+    tw, th = 360, 640
+    for sheet_index, items in enumerate(PREVIEW_SHEETS, start=1):
+        sheet = Image.new("RGB", (tw * 3, th * 2), (0, 0, 0))
+        for idx, (scene_no, f) in enumerate(items):
+            frame = SCENE_FUNCS[scene_no - 1](f)
+            thumb = frame.convert("RGB").resize((tw, th), Image.LANCZOS)
+            sheet.paste(thumb, ((idx % 3) * tw, (idx // 3) * th))
+        path = os.path.join(OUT, f"preview_{sheet_index}.png")
+        sheet.save(path)
+        print("Превью:", path)
+
+
 def main():
+    save_previews()
     segments = []
     audios = []
     for i, scene in enumerate(SCENES, start=1):
