@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#F8EBC8"/>
+      <stop offset="1" stop-color="#C9A45C"/>
+    </linearGradient>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#0E4030"/>
+      <stop offset="1" stop-color="#072A1D"/>
+    </linearGradient>
+  </defs>
+
+  <rect width="1024" height="1024" fill="url(#bg)"/>
+  <circle cx="512" cy="512" r="470" fill="#0B3325" stroke="url(#gold)" stroke-width="16"/>
+
+  <!-- Полумесяц и звёзды -->
+  <path d="M520 172 A84 84 0 1 0 572 314 A67 67 0 1 1 520 172 Z" fill="url(#gold)"/>
+  <g fill="#F3E3B6">
+    <path d="M635 225 l6 14 14 6 -14 6 -6 14 -6 -14 -14 -6 14 -6 z"/>
+    <path d="M405 250 l5 12 12 5 -12 5 -5 12 -5 -12 -12 -5 12 -5 z"/>
+    <path d="M660 300 l4 9 9 4 -9 4 -4 9 -4 -9 -9 -4 9 -4 z"/>
+  </g>
+
+  <!-- Мечеть -->
+  <g fill="url(#gold)">
+    <path d="M376 520 Q376 372 512 326 Q648 372 648 520 Z"/>
+    <rect x="286" y="384" width="28" height="140" rx="9"/>
+    <path d="M300 362 Q282 362 300 336 Q318 362 300 362 Z"/>
+    <rect x="277" y="406" width="46" height="13" rx="6"/>
+    <rect x="710" y="384" width="28" height="140" rx="9"/>
+    <path d="M724 362 Q706 362 724 336 Q742 362 724 362 Z"/>
+    <rect x="701" y="406" width="46" height="13" rx="6"/>
+    <path d="M422 520 Q422 458 454 432 Q486 458 486 520 Z"/>
+    <path d="M538 520 Q538 458 570 432 Q602 458 602 520 Z"/>
+  </g>
+
+  <!-- Книга -->
+  <path d="M296 566 Q408 526 512 566 Q616 526 728 566 L754 650 Q622 614 512 658 Q402 614 270 650 Z" fill="url(#gold)"/>
+  <path d="M308 570 Q410 534 508 570 L508 630 Q408 594 302 628 Z" fill="#FBF6E6"/>
+  <path d="M716 570 Q614 534 516 570 L516 630 Q616 594 722 628 Z" fill="#FBF6E6"/>
+  <path d="M512 566 L512 656" stroke="#C9A45C" stroke-width="8"/>
+
+  <!-- Название -->
+  <text x="512" y="810" text-anchor="middle" font-family="DejaVu Serif, Serif" font-weight="bold"
+        font-size="200" fill="#F8F1DC" letter-spacing="4">Яхья</text>
+  <text x="512" y="872" text-anchor="middle" font-family="DejaVu Sans, Sans" font-weight="bold"
+        font-size="38" fill="#EAD9A8" letter-spacing="2">мусульманский помощник</text>
+</svg>
