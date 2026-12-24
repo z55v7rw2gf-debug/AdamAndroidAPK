@@ -434,6 +434,17 @@ fun AdamApp() {
         withContext(Dispatchers.IO) { AdamTelemetry.launch() }
     }
 
+    LaunchedEffect(Unit) {
+        if (prefs.getBoolean("auto_city", false) && CityLocator.hasPermission(context)) {
+            CityLocator.nearestCity(context) { found ->
+                if (found != null && found.id != cityId) {
+                    cityId = found.id
+                    prefs.edit().putString("city", found.id).apply()
+                }
+            }
+        }
+    }
+
     LaunchedEffect(cityId) {
         loading = true
         error = null
@@ -2388,6 +2399,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Определение города по геолокации, свои мечети и больше мечетей в городах",
         "Кнопка «Помощь Безликим» на экране «Поддержать» и в настройках",
         "Виджеты 2×2: обратный отсчёт до намаза и тасбих, экспорт и импорт данных",
         "Кнопка «Назад» возвращает на главный экран с временем намаза",
@@ -2604,6 +2616,53 @@ private fun CityPickerDialog(
     onSelect: (PrayerCity) -> Unit,
     onDismiss: () -> Unit
 ) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("adam", Context.MODE_PRIVATE) }
+    var autoCity by remember { mutableStateOf(prefs.getBoolean("auto_city", false)) }
+    var status by remember { mutableStateOf<String?>(null) }
+    var autoRequested by remember { mutableStateOf(false) }
+
+    fun detectAndSelect() {
+        status = "Определяю город…"
+        CityLocator.nearestCity(context) { found ->
+            if (found != null) {
+                status = "Выбран ближайший город: ${found.name}"
+                onSelect(found)
+            } else {
+                status = "Не удалось определить город. Включите геолокацию и попробуйте ещё раз."
+            }
+        }
+    }
+
+    val permissionLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestMultiplePermissions()
+    ) { result ->
+        if (result.values.any { it }) {
+            detectAndSelect()
+        } else {
+            if (autoRequested) {
+                autoCity = false
+                prefs.edit().putBoolean("auto_city", false).apply()
+            }
+            status = "Нет разрешения на геолокацию"
+        }
+        autoRequested = false
+    }
+
+    fun requestDetect(enableAuto: Boolean) {
+        autoRequested = enableAuto
+        if (CityLocator.hasPermission(context)) {
+            detectAndSelect()
+        } else {
+            permissionLauncher.launch(
+                arrayOf(
+                    Manifest.permission.ACCESS_COARSE_LOCATION,
+                    Manifest.permission.ACCESS_FINE_LOCATION
+                )
+            )
+        }
+    }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = AdamPanel,
@@ -2611,23 +2670,89 @@ private fun CityPickerDialog(
         textContentColor = AdamText,
         title = { Text("Город для намаза") },
         text = {
-            LazyColumn(modifier = Modifier.heightIn(max = 420.dp)) {
-                items(PrayerCities.all) { city ->
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
-                            .clickable { onSelect(city) }
-                            .padding(horizontal = 6.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(50))
+                        .background(AdamBackground)
+                        .clickable { requestDetect(enableAuto = false) }
+                        .padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("📍", fontSize = 15.sp)
+                    Text(
+                        text = "Определить мой город",
+                        color = Gold,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier.padding(start = 8.dp)
+                    )
+                }
+                Spacer(Modifier.height(8.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = city.name,
-                            color = if (city.id == current.id) Gold else AdamText,
-                            modifier = Modifier.weight(1f)
+                            text = "Определять автоматически",
+                            color = AdamText,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
-                        if (city.id == current.id) {
-                            Text("✓", color = Gold)
+                        Text(
+                            text = "По геолокации при запуске",
+                            color = AdamText.copy(alpha = 0.55f),
+                            fontSize = 11.sp
+                        )
+                    }
+                    Switch(
+                        checked = autoCity,
+                        onCheckedChange = { enabled ->
+                            autoCity = enabled
+                            prefs.edit().putBoolean("auto_city", enabled).apply()
+                            if (enabled) {
+                                requestDetect(enableAuto = true)
+                            } else {
+                                status = null
+                            }
+                        },
+                        colors = SwitchDefaults.colors(
+                            checkedThumbColor = AdamBackground,
+                            checkedTrackColor = Gold,
+                            uncheckedThumbColor = AdamText.copy(alpha = 0.6f),
+                            uncheckedTrackColor = AdamBackground
+                        )
+                    )
+                }
+                if (status != null) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = status.orEmpty(),
+                        color = Gold.copy(alpha = 0.85f),
+                        fontSize = 12.sp
+                    )
+                }
+                Spacer(Modifier.height(10.dp))
+                LazyColumn(modifier = Modifier.heightIn(max = 360.dp)) {
+                    items(PrayerCities.all) { city ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { onSelect(city) }
+                                .padding(horizontal = 6.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                text = city.name,
+                                color = if (city.id == current.id) Gold else AdamText,
+                                modifier = Modifier.weight(1f)
+                            )
+                            if (city.id == current.id) {
+                                Text("✓", color = Gold)
+                            }
                         }
                     }
                 }

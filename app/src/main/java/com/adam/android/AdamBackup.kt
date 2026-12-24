@@ -41,10 +41,15 @@ object AdamBackup {
         root.put("favorite_duas", JSONArray(prefs.getStringSet("favorite_duas", emptySet())?.toList().orEmpty()))
 
         val mosques = JSONObject()
+        val customMosques = JSONObject()
         prefs.all.forEach { (key, value) ->
             if (key.startsWith("mosque_") && value is Int) mosques.put(key, value)
+            if (key.startsWith(MosqueStore.KEY_PREFIX) && value is String) {
+                customMosques.put(key.removePrefix(MosqueStore.KEY_PREFIX), value)
+            }
         }
         root.put("mosques", mosques)
+        root.put("custom_mosques", customMosques)
 
         return root.toString(2)
     }
@@ -75,6 +80,14 @@ object AdamBackup {
             root.optJSONObject("mosques")?.let { obj ->
                 obj.keys().forEach { key ->
                     if (key.startsWith("mosque_")) editor.putInt(key, obj.optInt(key, 0))
+                }
+            }
+            root.optJSONObject("custom_mosques")?.let { obj ->
+                obj.keys().forEach { cityKey ->
+                    val raw = obj.optString(cityKey)
+                    if (raw.isNotBlank()) {
+                        editor.putString(MosqueStore.KEY_PREFIX + cityKey, raw)
+                    }
                 }
             }
             editor.apply()

@@ -28,6 +28,8 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.TextField
+import androidx.compose.material3.TextFieldDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -109,7 +111,11 @@ object QiblaInfo {
             CentralMosque("Мечеть", "ул. М.А. Оздоева, 46Г")
         ),
         "grozny" to listOf(
-            CentralMosque("Мечеть «Сердце Чечни» им. Ахмата Кадырова", "проспект Хусейна Исаева, 90")
+            CentralMosque("Мечеть «Сердце Чечни» им. Ахмата Кадырова", "проспект Хусейна Исаева, 90"),
+            CentralMosque("Мечеть им. Дени-шейха Арсанова", "Таманская ул., пос. Черноречье"),
+            CentralMosque("Мечеть", "ул. Жуковского, 14"),
+            CentralMosque("Мечеть", "Краснофлотская ул., 1а"),
+            CentralMosque("Мечеть", "Одесская ул., 61")
         ),
         "makhachkala" to listOf(
             CentralMosque("Центральная Джума-мечеть", "проспект Имама Шамиля, 31А")
@@ -121,13 +127,23 @@ object QiblaInfo {
             CentralMosque("Суннитская мечеть (мечеть Мухтарова)", "ул. Коцоева, 62")
         ),
         "moscow" to listOf(
-            CentralMosque("Московская соборная мечеть", "Выползов пер., 7")
+            CentralMosque("Московская соборная мечеть", "Выползов пер., 7"),
+            CentralMosque("Историческая мечеть", "Большая Татарская ул., 28, стр. 2"),
+            CentralMosque("Мемориальная мечеть на Поклонной горе", "Минская ул., 2Б"),
+            CentralMosque("Мечеть «Ярдям»", "ул. Хачатуряна, 8, к. 2"),
+            CentralMosque("Мечеть «Аль-Кяусар»", "ул. Ясеневая, 48")
         ),
         "spb" to listOf(
             CentralMosque("Санкт-Петербургская соборная мечеть", "Кронверкский проспект, 7")
         ),
         "kazan" to listOf(
-            CentralMosque("Мечеть Кул-Шариф", "территория Кремля, 13")
+            CentralMosque("Мечеть Кул-Шариф", "территория Кремля, 13"),
+            CentralMosque("Мечеть Аль-Марджани", "ул. Каюма Насыри, 17"),
+            CentralMosque("Закабанная мечеть", "ул. Хади Такташа, 26"),
+            CentralMosque("Апанаевская мечеть", "ул. Каюма Насыри, 27/29"),
+            CentralMosque("Азимовская мечеть", "ул. Фаткуллина, 15"),
+            CentralMosque("Мечеть «Ярдэм»", "ул. Серова, 4а"),
+            CentralMosque("Мечеть «Гаиля»", "ул. Джаудата Файзи, 2")
         ),
         "ufa" to listOf(
             CentralMosque("Мечеть-медресе «Ляля-Тюльпан»", "ул. Комарова, 5")
@@ -346,13 +362,18 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
         if (value < -180f) value += 360f
         value
     }
-    val mosques = QiblaInfo.mosques(city.id)
-    var selectedMosqueIndex by remember(city.id) {
-        val saved = prefs.getInt("mosque_${city.id}", 0)
-        mutableStateOf(saved.coerceIn(0, (mosques.size - 1).coerceAtLeast(0)))
+    val builtInMosques = QiblaInfo.mosques(city.id)
+    var customMosquesVersion by remember { mutableStateOf(0) }
+    val mosques = remember(city.id, customMosquesVersion) {
+        builtInMosques + MosqueStore.custom(context, city.id)
     }
+    var selectedMosqueIndex by remember(city.id) {
+        mutableStateOf(prefs.getInt("mosque_${city.id}", 0))
+    }
+    val safeMosqueIndex = selectedMosqueIndex.coerceIn(0, (mosques.size - 1).coerceAtLeast(0))
     var showMosquePicker by remember { mutableStateOf(false) }
-    val mosque = mosques.getOrNull(selectedMosqueIndex)
+    var showAddMosque by remember { mutableStateOf(false) }
+    val mosque = mosques.getOrNull(safeMosqueIndex)
 
     Column(
         modifier = Modifier
@@ -489,7 +510,7 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
                             .clickable { openMosqueRoute(context, mosque, city) }
                             .padding(horizontal = 16.dp, vertical = 9.dp)
                     )
-                    if (mosques.size > 1) {
+                    if (mosques.isNotEmpty()) {
                         Spacer(Modifier.padding(horizontal = 4.dp))
                         Text(
                             text = "Выбрать мечеть",
@@ -629,10 +650,11 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
             text = {
                 Column(
                     modifier = Modifier
-                        .heightIn(max = 420.dp)
+                        .heightIn(max = 430.dp)
                         .verticalScroll(rememberScrollState())
                 ) {
                     mosques.forEachIndexed { index, item ->
+                        val isCustom = index >= builtInMosques.size
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -648,29 +670,165 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
                                     text = item.name,
-                                    color = if (index == selectedMosqueIndex) Gold else AdamText,
+                                    color = if (index == safeMosqueIndex) Gold else AdamText,
                                     fontSize = 14.sp
                                 )
-                                Text(
-                                    text = item.address,
-                                    color = AdamText.copy(alpha = 0.55f),
-                                    fontSize = 11.sp
-                                )
+                                if (item.address.isNotBlank()) {
+                                    Text(
+                                        text = item.address,
+                                        color = AdamText.copy(alpha = 0.55f),
+                                        fontSize = 11.sp
+                                    )
+                                }
                             }
-                            if (index == selectedMosqueIndex) {
+                            if (index == safeMosqueIndex) {
                                 Text(
                                     text = "✓",
                                     color = Gold,
                                     modifier = Modifier.padding(start = 6.dp)
                                 )
                             }
+                            if (isCustom) {
+                                Text(
+                                    text = "✕",
+                                    color = AdamText.copy(alpha = 0.55f),
+                                    fontSize = 14.sp,
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .clickable {
+                                            MosqueStore.remove(context, city.id, item)
+                                            customMosquesVersion++
+                                            if (selectedMosqueIndex == index) {
+                                                selectedMosqueIndex = 0
+                                                prefs.edit().putInt("mosque_${city.id}", 0).apply()
+                                            } else if (selectedMosqueIndex > index) {
+                                                selectedMosqueIndex -= 1
+                                                prefs.edit().putInt(
+                                                    "mosque_${city.id}",
+                                                    selectedMosqueIndex
+                                                ).apply()
+                                            }
+                                        }
+                                        .padding(start = 8.dp, top = 4.dp, bottom = 4.dp)
+                                )
+                            }
                         }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(AdamBackground)
+                            .clickable {
+                                showMosquePicker = false
+                                showAddMosque = true
+                            }
+                            .padding(horizontal = 10.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("＋", color = Gold, fontSize = 16.sp)
+                        Text(
+                            text = "Добавить свою мечеть",
+                            color = Gold,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier.padding(start = 8.dp)
+                        )
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { showMosquePicker = false }) {
                     Text("Готово", color = Gold)
+                }
+            }
+        )
+    }
+
+    if (showAddMosque) {
+        var newName by remember { mutableStateOf("") }
+        var newAddress by remember { mutableStateOf("") }
+        AlertDialog(
+            onDismissRequest = { showAddMosque = false },
+            containerColor = AdamPanel,
+            titleContentColor = Gold,
+            textContentColor = AdamText,
+            title = { Text("Своя мечеть") },
+            text = {
+                Column {
+                    Text(
+                        text = "Название мечети",
+                        color = AdamText.copy(alpha = 0.6f),
+                        fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    TextField(
+                        value = newName,
+                        onValueChange = { newName = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = AdamBackground,
+                            unfocusedContainerColor = AdamBackground,
+                            disabledContainerColor = AdamBackground,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent,
+                            focusedTextColor = AdamText,
+                            unfocusedTextColor = AdamText,
+                            cursorColor = Gold
+                        )
+                    )
+                    Spacer(Modifier.height(12.dp))
+                    Text(
+                        text = "Адрес (город, улица, дом)",
+                        color = AdamText.copy(alpha = 0.6f),
+                        fontSize = 12.sp
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    TextField(
+                        value = newAddress,
+                        onValueChange = { newAddress = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        shape = RoundedCornerShape(16.dp),
+                        colors = TextFieldDefaults.colors(
+                            focusedContainerColor = AdamBackground,
+                            unfocusedContainerColor = AdamBackground,
+                            disabledContainerColor = AdamBackground,
+                            focusedIndicatorColor = Color.Transparent,
+                            unfocusedIndicatorColor = Color.Transparent,
+                            disabledIndicatorColor = Color.Transparent,
+                            focusedTextColor = AdamText,
+                            unfocusedTextColor = AdamText,
+                            cursorColor = Gold
+                        )
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val name = newName.trim()
+                        val address = newAddress.trim()
+                        if (name.isNotBlank()) {
+                            val newIndex = mosques.size
+                            MosqueStore.add(context, city.id, name, address)
+                            customMosquesVersion++
+                            selectedMosqueIndex = newIndex
+                            prefs.edit().putInt("mosque_${city.id}", newIndex).apply()
+                            showAddMosque = false
+                        }
+                    }
+                ) {
+                    Text("Сохранить", color = Gold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddMosque = false }) {
+                    Text("Отмена", color = AdamText.copy(alpha = 0.7f))
                 }
             }
         )
