@@ -359,6 +359,7 @@ fun AdamApp() {
     var showDonate by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
     var showCalendar by remember { mutableStateOf(false) }
+    var showQibla by remember { mutableStateOf(false) }
     var duaFavorites by remember {
         mutableStateOf(prefs.getStringSet("favorite_duas", emptySet())?.toSet() ?: emptySet())
     }
@@ -495,6 +496,10 @@ fun AdamApp() {
                     showSettings = false
                     showCalendar = true
                 },
+                onOpenQibla = {
+                    showSettings = false
+                    showQibla = true
+                },
                 onOpenDonate = {
                     showSettings = false
                     showDonate = true
@@ -520,6 +525,10 @@ fun AdamApp() {
 
         if (showCalendar) {
             HijriCalendarScreen(onClose = { showCalendar = false })
+        }
+
+        if (showQibla) {
+            QiblaScreen(city = city, onClose = { showQibla = false })
         }
 
         if (showDonate) {
@@ -1310,6 +1319,7 @@ private fun SettingsScreen(
     onOpenFavorites: () -> Unit,
     onOpenDuas: () -> Unit,
     onOpenTasbih: () -> Unit,
+    onOpenQibla: () -> Unit,
     onOpenCalendar: () -> Unit,
     onOpenDonate: () -> Unit,
     onOpenAbout: () -> Unit
@@ -1382,6 +1392,8 @@ private fun SettingsScreen(
         SettingsSectionLabel("НАМАЗ")
         SettingsGroup {
             SettingsRow("📍", "Город для намаза", city.name, onPickCity)
+            SettingsDivider()
+            SettingsRow("🧭", "Кибла", "Компас и центральная мечеть", onOpenQibla)
         }
 
         SettingsSectionLabel("УВЕДОМЛЕНИЯ")
@@ -1969,6 +1981,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Уведомления о намазе и азан",
         "Настоящий азан и дуа после него",
         "Напоминание о суре «Аль-Кахф» по пятницам",
+        "Кибла: компас и центральная мечеть",
         "Мусульманский календарь с праздниками",
         "Хадисы и избранное",
         "Дуа и зикр в хадисах с транскрипцией",
@@ -1980,6 +1993,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Компас киблы и адреса центральных мечетей",
         "Крупнее шрифт хадисов и аятов",
         "Сторис для Инстаграма с дуа и хадисами",
         "Ещё больше дуа: 21 дуа из Корана и сунны",
