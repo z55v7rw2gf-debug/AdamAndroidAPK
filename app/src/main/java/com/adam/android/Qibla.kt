@@ -285,8 +285,26 @@ private fun CompassDial(heading: Float?, qiblaBearing: Float) {
 
 @Composable
 fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
+    val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("adam", Context.MODE_PRIVATE) }
+    var calibration by remember { mutableStateOf(prefs.getFloat("qibla_offset", 0f)) }
+
+    fun updateCalibration(value: Float) {
+        var normalized = value % 360f
+        if (normalized > 180f) normalized -= 360f
+        if (normalized < -180f) normalized += 360f
+        calibration = normalized
+        prefs.edit().putFloat("qibla_offset", normalized).apply()
+    }
+
     val heading = rememberHeading()
     val qibla = QiblaInfo.qiblaBearing(city.latitude, city.longitude)
+    val calibratedHeading = heading?.let { raw ->
+        var value = (raw - calibration) % 360f
+        if (value > 180f) value -= 360f
+        if (value < -180f) value += 360f
+        value
+    }
     val mosque = QiblaInfo.centralMosques[city.id]
 
     Column(
@@ -345,7 +363,7 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
         Spacer(Modifier.height(8.dp))
 
         Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
-            CompassDial(heading = heading, qiblaBearing = qibla)
+            CompassDial(heading = calibratedHeading, qiblaBearing = qibla)
         }
 
         Spacer(Modifier.height(8.dp))
@@ -407,6 +425,109 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
                     text = "${city.name}, ${mosque.address}",
                     color = AdamText.copy(alpha = 0.75f),
                     fontSize = 14.sp
+                )
+            }
+        }
+
+        Spacer(Modifier.height(16.dp))
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(AdamPanel)
+                .padding(16.dp)
+        ) {
+            Text(
+                text = "НАСТРОЙКА КОМПАСА",
+                color = Gold.copy(alpha = 0.9f),
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                letterSpacing = 1.5.sp
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Если стрелка показывает неверно: встаньте лицом к кибле, держите телефон ровно и нажмите «Запомнить направление». Или поправьте стрелку кнопками.",
+                color = AdamText.copy(alpha = 0.75f),
+                fontSize = 12.sp
+            )
+            Spacer(Modifier.height(10.dp))
+            if (heading != null) {
+                Text(
+                    text = "Запомнить направление",
+                    color = AdamBackground,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Gold)
+                        .clickable { updateCalibration(heading - qibla) }
+                        .padding(horizontal = 16.dp, vertical = 10.dp)
+                )
+                Spacer(Modifier.height(10.dp))
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "−5°",
+                    color = Gold,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { updateCalibration(calibration - 5f) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+                Text(
+                    text = "−1°",
+                    color = Gold,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { updateCalibration(calibration - 1f) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "Поправка: ${if (calibration >= 0f) "+" else ""}${calibration.roundToInt()}°",
+                    color = AdamText.copy(alpha = 0.8f),
+                    fontSize = 13.sp
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    text = "+1°",
+                    color = Gold,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { updateCalibration(calibration + 1f) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+                Text(
+                    text = "+5°",
+                    color = Gold,
+                    fontSize = 15.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { updateCalibration(calibration + 5f) }
+                        .padding(horizontal = 8.dp, vertical = 6.dp)
+                )
+            }
+            if (calibration != 0f) {
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    text = "Сбросить поправку",
+                    color = Gold,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .clickable { updateCalibration(0f) }
+                        .padding(vertical = 6.dp)
                 )
             }
         }
