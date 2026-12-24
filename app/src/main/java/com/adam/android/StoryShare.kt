@@ -332,7 +332,12 @@ object StoryShare {
             val size = 300f
             val left = (STORY_W - size) / 2f
             val dst = RectF(left, 58f, left + size, 58f + size)
-            canvas.drawBitmap(logo, null, dst, Paint(Paint.ANTI_ALIAS_FLAG).apply { filterBitmap = true })
+            canvas.drawBitmap(
+                logo,
+                null,
+                dst,
+                Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+            )
             val tagline = paintText(22f, false, GOLD, 0.06f)
             drawCentered(canvas, "намаз · хадисы · дуа · тасбих", 374f, tagline)
             return
