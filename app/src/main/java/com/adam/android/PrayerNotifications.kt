@@ -307,16 +307,27 @@ object PrayerNotifications {
 
     fun showFridayNotification(context: Context) {
         if (!notificationsEnabled(context) || !fridayEnabled(context)) return
+        val hadith = "«Поистине, один из лучших ваших дней — это пятница… так увеличьте же салаваты на меня в этот день, ибо ваши салаваты доходят до меня» (Абу Дауд, 1047; Ибн Маджа, 1085)."
+        val salawat = "Салават: «Аллахумма салли 'аля Мухаммад ва 'аля али Мухаммад» — «О Аллах! Благослови Мухаммада и род Мухаммада»."
+        val bigText = "$hadith\n\n$salawat\n\nСегодня лучше всего прочитать суру «Аль-Кахф» (Пещера, 18-я сура Корана)."
         post(
             context,
             CHANNEL_FRIDAY,
-            "Пятница — сура «Аль-Кахф»",
-            "Сегодня лучше всего прочитать суру «Аль-Кахф» (Пещера, 18-я сура Корана)",
-            7000
+            "Пятница — салават Пророку",
+            hadith,
+            7000,
+            bigText
         )
     }
 
-    private fun post(context: Context, channel: String, title: String, text: String, id: Int) {
+    private fun post(
+        context: Context,
+        channel: String,
+        title: String,
+        text: String,
+        id: Int,
+        bigText: String? = null
+    ) {
         if (Build.VERSION.SDK_INT >= 33 &&
             context.checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) !=
             PackageManager.PERMISSION_GRANTED
@@ -332,7 +343,7 @@ object PrayerNotifications {
             },
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notification = NotificationCompat.Builder(context, channel)
+        val builder = NotificationCompat.Builder(context, channel)
             .setSmallIcon(R.drawable.ic_stat_adam)
             .setContentTitle(title)
             .setContentText(text)
@@ -340,7 +351,10 @@ object PrayerNotifications {
             .setCategory(NotificationCompat.CATEGORY_REMINDER)
             .setAutoCancel(true)
             .setContentIntent(contentIntent)
-            .build()
+        if (bigText != null) {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(bigText))
+        }
+        val notification = builder.build()
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         manager.notify(id, notification)
     }

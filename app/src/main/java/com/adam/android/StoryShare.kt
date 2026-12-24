@@ -22,6 +22,13 @@ import java.io.FileOutputStream
 import kotlin.math.cos
 import kotlin.math.sin
 
+fun adamHadithSource(hadith: String): String =
+    if (hadith.contains("один из лучших ваших дней — это пятница")) {
+        "Сунан Абу Дауда, 1047 · Сунан Ибн Маджи, 1085"
+    } else {
+        "Сахих аль-Бухари"
+}
+
 object StoryShare {
 
     private const val STORY_W = 1080
@@ -73,6 +80,7 @@ object StoryShare {
     }
 
     fun shareHadith(context: Context, hadith: String, extra: HadithExtra?) {
+        val source = adamHadithSource(hadith)
         val blocks = mutableListOf<Block>()
         blocks.add(Block.Label("ХАДИС"))
         blocks.add(Block.Body(hadith))
@@ -81,7 +89,7 @@ object StoryShare {
             blocks.add(Block.Arabic(extra.arabic))
             blocks.add(Block.Transcription("КАК ЧИТАТЬ", extra.transcription))
         }
-        blocks.add(Block.Source("Сахих аль-Бухари"))
+        blocks.add(Block.Source(source))
         val fallback = buildString {
             append(hadith)
             if (extra != null) {
@@ -90,7 +98,8 @@ object StoryShare {
                 append("\n\n")
                 append(extra.transcription)
             }
-            append("\n\nСахих аль-Бухари")
+            append("\n\n")
+            append(source)
         }
         shareStory(context, blocks, fallback)
     }

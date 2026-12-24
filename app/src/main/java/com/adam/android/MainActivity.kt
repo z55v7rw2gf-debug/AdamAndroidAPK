@@ -902,7 +902,7 @@ private fun HadithOfDayCard() {
             HadithExtraBlock(extra)
         }
         Spacer(Modifier.height(4.dp))
-        Text("Сахих аль-Бухари", color = AdamText.copy(alpha = 0.55f), fontSize = 11.sp)
+        Text(adamHadithSource(hadith), color = AdamText.copy(alpha = 0.55f), fontSize = 11.sp)
     }
 }
 
@@ -951,7 +951,7 @@ private fun HadithCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Text(
-                "Сахих аль-Бухари",
+                adamHadithSource(hadith),
                 color = AdamText.copy(alpha = 0.55f),
                 fontSize = 11.sp,
                 modifier = Modifier.weight(1f)
@@ -1081,7 +1081,7 @@ private fun FavoritesScreen(
                     ""
                 }
                 val text = "$hadith $extraText".lowercase().replace("ё", "е")
-                val source = "Сахих аль-Бухари".lowercase().replace("ё", "е")
+                val source = (adamHadithSource(hadith) + " Сахих аль-Бухари").lowercase().replace("ё", "е")
                 val haystack = "$text $source"
                 words.all { haystack.contains(it) }
             }
@@ -1993,6 +1993,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Хадис о салавате в пятницу и напоминание",
         "Новое имя — Яхья",
         "Настройка компаса киблы",
         "Поделиться дуа и хадисом в любом мессенджере",
