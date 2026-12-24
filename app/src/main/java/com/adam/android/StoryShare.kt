@@ -1,5 +1,6 @@
 package com.adam.android
 
+import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -104,27 +105,34 @@ object StoryShare {
         val uri = runCatching {
             FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
         }.getOrNull()
-        val base = Intent(Intent.ACTION_SEND).apply {
-            type = "image/png"
-            if (uri != null) {
+        val send = if (uri != null) {
+            Intent(Intent.ACTION_SEND).apply {
+                type = "image/png"
                 putExtra(Intent.EXTRA_STREAM, uri)
+                putExtra(Intent.EXTRA_TEXT, fallbackText)
+                putExtra(Intent.EXTRA_SUBJECT, "Адам")
+                clipData = ClipData.newRawUri("story", uri)
                 addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-            } else {
+            }
+        } else {
+            Intent(Intent.ACTION_SEND).apply {
                 type = "text/plain"
                 putExtra(Intent.EXTRA_TEXT, fallbackText)
             }
         }
-        val instagram = Intent(base).setPackage("com.instagram.android")
-        if (runCatching { context.startActivity(instagram) }.isFailure) {
-            runCatching {
-                context.startActivity(Intent.createChooser(Intent(base), "Поделиться в сторис"))
-            }.onFailure {
-                val text = Intent(Intent.ACTION_SEND).apply {
-                    type = "text/plain"
-                    putExtra(Intent.EXTRA_TEXT, fallbackText)
-                }
-                runCatching { context.startActivity(Intent.createChooser(text, "Поделиться")) }
+        val chooser = Intent.createChooser(send, "Поделиться").apply {
+            if (uri != null) {
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
+        }
+        runCatching {
+            context.startActivity(chooser)
+        }.onFailure {
+            val text = Intent(Intent.ACTION_SEND).apply {
+                type = "text/plain"
+                putExtra(Intent.EXTRA_TEXT, fallbackText)
+            }
+            runCatching { context.startActivity(Intent.createChooser(text, "Поделиться")) }
         }
     }
 
