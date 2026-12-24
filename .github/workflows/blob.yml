@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - .github/workflows/blob.yml
+      - mosques-bucket.txt
   workflow_dispatch:
 
 permissions:
@@ -14,15 +15,20 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - name: Create JSON blob
+      - name: Create KV bucket
         run: |
-          curl -sS -D headers.txt -o /dev/null -X POST https://jsonblob.com/api/jsonBlob -H "Content-Type: application/json" -d '[]'
-          LOC=$(grep -i '^location:' headers.txt | tr -d '\r' | awk '{print $2}')
-          echo "$LOC" > mosques-blob.txt
+          if [ -s mosques-bucket.txt ]; then
+            echo "Bucket already exists: $(cat mosques-bucket.txt)"
+            exit 0
+          fi
+          BUCKET=$(curl -sS -X POST https://kvdb.io/)
+          echo "bucket: $BUCKET"
+          echo "$BUCKET" | tr -d '\r\n' > mosques-bucket.txt
+          curl -sS -X PUT --data '[]' "https://kvdb.io/$BUCKET/mosques"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add mosques-blob.txt
+          git add mosques-bucket.txt
           if ! git diff --cached --quiet; then
-            git commit -m "Create mosques storage blob [skip ci]"
+            git commit -m "Create mosques KV bucket [skip ci]"
             git push origin HEAD:main
           fi
