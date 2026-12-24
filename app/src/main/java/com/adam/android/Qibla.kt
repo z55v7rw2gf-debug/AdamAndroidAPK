@@ -1,10 +1,12 @@
 package com.adam.android
 
 import android.content.Context
+import android.content.Intent
 import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,6 +64,10 @@ object QiblaInfo {
         "nazran" to CentralMosque(
             "Центральная соборная мечеть им. Магомед-Басира Оздоева",
             "Ингушская ул., 18"
+        ),
+        "karabulak" to CentralMosque(
+            "Мечеть им. Магомеда-хаджи Тимурзиева (Джума-мечеть)",
+            "1-й микрорайон"
         ),
         "grozny" to CentralMosque(
             "Мечеть «Сердце Чечни» им. Ахмата Кадырова",
@@ -410,6 +416,31 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
                     text = "${city.name}, ${mosque.address}",
                     color = AdamText.copy(alpha = 0.75f),
                     fontSize = 14.sp
+                )
+                Spacer(Modifier.height(10.dp))
+                Text(
+                    text = "Маршрут",
+                    color = AdamBackground,
+                    fontSize = 14.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier
+                        .clip(RoundedCornerShape(50))
+                        .background(Gold)
+                        .clickable {
+                            val query = Uri.encode("${mosque.name}, ${city.name}, ${mosque.address}")
+                            val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$query"))
+                            if (runCatching { context.startActivity(geo) }.isFailure) {
+                                runCatching {
+                                    context.startActivity(
+                                        Intent(
+                                            Intent.ACTION_VIEW,
+                                            Uri.parse("https://maps.google.com/?q=$query")
+                                        )
+                                    )
+                                }
+                            }
+                        }
+                        .padding(horizontal = 16.dp, vertical = 9.dp)
                 )
             }
         }

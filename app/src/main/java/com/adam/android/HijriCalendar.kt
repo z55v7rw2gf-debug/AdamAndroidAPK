@@ -167,6 +167,13 @@ object IslamicHolidays {
 
     fun forDay(month: Int, day: Int): IslamicHoliday? =
         items.firstOrNull { it.month == month && it.day == day }
+
+    fun all(): List<IslamicHoliday> = items
+
+    fun gregorianDate(hijriYear: Int, month: Int, day: Int): LocalDate? =
+        runCatching {
+            LocalDate.from(HijrahChronology.INSTANCE.date(hijriYear, month, day))
+        }.getOrNull()
 }
 
 private data class CalendarDay(

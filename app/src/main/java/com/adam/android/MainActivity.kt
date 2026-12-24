@@ -165,6 +165,10 @@ data class PrayerCity(
 object PrayerCities {
     val all = listOf(
         PrayerCity("nazran", "Назрань", 43.1687, 44.8133, "Europe/Moscow"),
+        PrayerCity("magas", "Магас", 43.16667, 44.81667, "Europe/Moscow"),
+        PrayerCity("karabulak", "Карабулак", 43.306285, 44.909763, "Europe/Moscow"),
+        PrayerCity("sunzha", "Сунжа", 43.313475, 45.051581, "Europe/Moscow"),
+        PrayerCity("malgobek", "Малгобек", 43.508882, 44.585563, "Europe/Moscow"),
         PrayerCity("grozny", "Грозный", 43.3189, 45.6986, "Europe/Moscow"),
         PrayerCity("makhachkala", "Махачкала", 42.9764, 47.5024, "Europe/Moscow"),
         PrayerCity("nalchik", "Нальчик", 43.4981, 43.6189, "Europe/Moscow"),
@@ -305,10 +309,15 @@ object AdamRepository {
 
 // MARK: - Activity
 
+object AppNavigation {
+    var openTasbih by mutableStateOf(false)
+}
+
 class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        handleIntent(intent)
         if (Build.VERSION.SDK_INT >= 33 &&
             checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
         ) {
@@ -317,6 +326,20 @@ class MainActivity : ComponentActivity() {
         PrayerNotifications.ensureChannels(this)
         setContent {
             AdamTheme { AdamApp() }
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        handleIntent(intent)
+    }
+
+    private fun handleIntent(intent: Intent?) {
+        if (intent?.getBooleanExtra("open_tasbih_after_prayer", false) == true) {
+            getSharedPreferences("adam", Context.MODE_PRIVATE)
+                .edit().putInt("tasbih_goal", 100).apply()
+            AppNavigation.openTasbih = true
         }
     }
 }
@@ -353,7 +376,7 @@ fun AdamApp() {
     var error by remember { mutableStateOf<String?>(null) }
     var now by remember { mutableStateOf(ZonedDateTime.now(ZoneId.of(city.zone))) }
     var showCityPicker by remember { mutableStateOf(false) }
-    var showIntro by remember { mutableStateOf(true) }
+    var showIntro by remember { mutableStateOf(!AppNavigation.openTasbih) }
     var showSettings by remember { mutableStateOf(false) }
     var showFavorites by remember { mutableStateOf(false) }
     var showDonate by remember { mutableStateOf(false) }
@@ -384,6 +407,14 @@ fun AdamApp() {
         prefs.edit()
             .putStringSet("favorite_duas", duaFavorites)
             .apply()
+    }
+
+    LaunchedEffect(AppNavigation.openTasbih) {
+        if (AppNavigation.openTasbih) {
+            tab = 2
+            showIntro = false
+            AppNavigation.openTasbih = false
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -443,7 +474,11 @@ fun AdamApp() {
                     loading = loading,
                     error = error,
                     offline = offline,
-                    onPickCity = { showCityPicker = true }
+                    onPickCity = { showCityPicker = true },
+                    onOpenTasbih = {
+                        prefs.edit().putInt("tasbih_goal", 100).apply()
+                        tab = 2
+                    }
                 )
                 1 -> HadithsTab(
                     modifier = Modifier.weight(1f),
@@ -629,7 +664,8 @@ private fun PrayerTab(
     loading: Boolean,
     error: String?,
     offline: Boolean,
-    onPickCity: () -> Unit
+    onPickCity: () -> Unit,
+    onOpenTasbih: () -> Unit
 ) {
     Column(
         modifier = modifier
@@ -720,6 +756,20 @@ private fun PrayerTab(
                 Spacer(Modifier.height(12.dp))
 
                 HadithOfDayCard()
+
+                Spacer(Modifier.height(12.dp))
+
+                Button(
+                    onClick = { onOpenTasbih() },
+                    shape = RoundedCornerShape(50),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = AdamPanel,
+                        contentColor = Gold
+                    ),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Text(text = "📿 Тасбих после намаза", fontWeight = FontWeight.SemiBold)
+                }
             }
         }
     }
@@ -956,6 +1006,27 @@ private fun HadithCard(
                 fontSize = 11.sp,
                 modifier = Modifier.weight(1f)
             )
+            Text(
+                text = "▶ Слушать",
+                color = Gold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable {
+                        val speech = buildString {
+                            append(hadith)
+                            val transcription = extra?.transcription
+                            if (!transcription.isNullOrBlank()) {
+                                append(". ")
+                                append(transcription)
+                            }
+                        }
+                        AdamSpeech.speak(context, speech)
+                    }
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            )
+            Spacer(Modifier.width(4.dp))
             Text(
                 text = "Поделиться",
                 color = Gold,
@@ -1222,6 +1293,7 @@ private fun DuaCard(
     onShare: () -> Unit
 ) {
     var expanded by remember(dua.id) { mutableStateOf(false) }
+    val context = LocalContext.current
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -1286,6 +1358,26 @@ private fun DuaCard(
                 modifier = Modifier.weight(1f)
             )
             Text(
+                text = "▶ Слушать",
+                color = Gold,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .clip(RoundedCornerShape(50))
+                    .clickable {
+                        val speech = buildString {
+                            if (dua.transcription.isNotBlank()) append(dua.transcription)
+                            if (dua.translation.isNotBlank()) {
+                                if (isNotEmpty()) append(". ")
+                                append(dua.translation)
+                            }
+                        }
+                        AdamSpeech.speak(context, speech)
+                    }
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            )
+            Spacer(Modifier.width(4.dp))
+            Text(
                 text = if (isFavorite) "♥" else "♡",
                 color = Gold,
                 fontSize = 18.sp,
@@ -1338,6 +1430,12 @@ private fun SettingsScreen(
     }
     var fridayEnabled by remember {
         mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_FRIDAY, true))
+    }
+    var holidaysEnabled by remember {
+        mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_HOLIDAYS, true))
+    }
+    var fastingEnabled by remember {
+        mutableStateOf(prefs.getBoolean(PrayerNotifications.KEY_FASTING, false))
     }
 
     fun openUrl(url: String) {
@@ -1439,6 +1537,28 @@ private fun SettingsScreen(
             ) { enabled ->
                 fridayEnabled = enabled
                 prefs.edit().putBoolean(PrayerNotifications.KEY_FRIDAY, enabled).apply()
+                PrayerNotifications.reschedule(context)
+            }
+            SettingsDivider()
+            SettingsSwitchRow(
+                emoji = "🌙",
+                title = "Праздники и памятные дни",
+                subtitle = "Напоминание накануне в 20:00",
+                checked = holidaysEnabled
+            ) { enabled ->
+                holidaysEnabled = enabled
+                prefs.edit().putBoolean(PrayerNotifications.KEY_HOLIDAYS, enabled).apply()
+                PrayerNotifications.reschedule(context)
+            }
+            SettingsDivider()
+            SettingsSwitchRow(
+                emoji = "🤍",
+                title = "Напоминания о посте",
+                subtitle = "Пн и Чт, белые дни, Шавваль, Арафат",
+                checked = fastingEnabled
+            ) { enabled ->
+                fastingEnabled = enabled
+                prefs.edit().putBoolean(PrayerNotifications.KEY_FASTING, enabled).apply()
                 PrayerNotifications.reschedule(context)
             }
             SettingsDivider()
@@ -1662,7 +1782,32 @@ private fun TasbihTab(modifier: Modifier) {
     }
 
     val phrases = listOf("Субхана-Ллах", "Альхамдулиллях", "Аллаху Акбар")
-    val phrase = phrases[(count / 33) % phrases.size]
+    val chain = goal == 100
+    val chainPhases = listOf(
+        "Субхана-Ллах" to 33,
+        "Альхамдулиллях" to 33,
+        "Аллаху Акбар" to 34
+    )
+    val chainIndex = when {
+        count < 33 -> 0
+        count < 66 -> 1
+        else -> 2
+    }
+    val phrase = if (chain) chainPhases[chainIndex].first else phrases[(count / 33) % phrases.size]
+    val shownCount = if (chain) {
+        count - when (chainIndex) {
+            0 -> 0
+            1 -> 33
+            else -> 66
+        }
+    } else count
+    val progress = if (chain) {
+        shownCount.toFloat() / chainPhases[chainIndex].second
+    } else if (goal > 0) {
+        (count.toFloat() / goal).coerceIn(0f, 1f)
+    } else {
+        0f
+    }
 
     Column(
         modifier = modifier.fillMaxWidth(),
@@ -1675,33 +1820,53 @@ private fun TasbihTab(modifier: Modifier) {
                 .size(250.dp)
                 .clip(CircleShape)
                 .clickable {
-                    count += 1
+                    count = if (chain) {
+                        if (count + 1 >= 100) 0 else count + 1
+                    } else {
+                        count + 1
+                    }
                     haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                     save()
                 },
             contentAlignment = Alignment.Center
         ) {
-            val progress = if (goal > 0) (count.toFloat() / goal).coerceIn(0f, 1f) else 0f
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val stroke = 8f
                 drawCircle(color = Gold.copy(alpha = 0.18f), style = Stroke(width = stroke))
                 drawArc(
                     color = Gold,
                     startAngle = -90f,
-                    sweepAngle = 360f * progress,
+                    sweepAngle = 360f * progress.coerceIn(0f, 1f),
                     useCenter = false,
                     style = Stroke(width = stroke, cap = StrokeCap.Round)
                 )
             }
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
                 Text(
-                    text = "$count",
+                    text = "$shownCount",
                     color = AdamText,
                     fontSize = 64.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
                 Text(text = phrase, color = Gold.copy(alpha = 0.85f), fontSize = 15.sp)
+                if (chain) {
+                    Spacer(Modifier.height(6.dp))
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        chainPhases.forEachIndexed { index, phase ->
+                            Text(
+                                text = "×${phase.second}",
+                                color = if (index == chainIndex) Gold else AdamText.copy(alpha = 0.4f),
+                                fontSize = 12.sp,
+                                fontWeight = if (index == chainIndex) {
+                                    FontWeight.SemiBold
+                                } else {
+                                    FontWeight.Normal
+                                }
+                            )
+                        }
+                    }
+                }
             }
         }
 
@@ -1728,6 +1893,24 @@ private fun TasbihTab(modifier: Modifier) {
                     Text(text = "$value", fontWeight = FontWeight.SemiBold)
                 }
             }
+        }
+
+        Spacer(Modifier.height(10.dp))
+
+        Button(
+            onClick = {
+                goal = 100
+                count = 0
+                save()
+            },
+            shape = RoundedCornerShape(50),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = if (chain) Gold else AdamPanel,
+                contentColor = if (chain) AdamBackground else AdamText
+            ),
+            modifier = Modifier.fillMaxWidth()
+        ) {
+            Text(text = "После намаза · 33 / 33 / 34", fontWeight = FontWeight.SemiBold)
         }
 
         Spacer(Modifier.height(22.dp))
@@ -1981,6 +2164,11 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Уведомления о намазе и азан",
         "Настоящий азан и дуа после него",
         "Напоминание о суре «Аль-Кахф» по пятницам",
+        "Напоминания о праздниках и желательном посте",
+        "Тасбих после намаза: 33 / 33 / 34",
+        "Виджет с ближайшим намазом и хадисом дня",
+        "Кнопка «Маршрут» до центральной мечети",
+        "Прослушивание дуа и хадисов вслух",
         "Кибла: компас и центральная мечеть",
         "Мусульманский календарь с праздниками",
         "Хадисы и избранное",
@@ -1993,6 +2181,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Виджет с намазом и хадисом дня, напоминания о праздниках и посте, тасбих после намаза",
         "Хадис о салавате в пятницу и напоминание",
         "Новое имя — Яхья",
         "Настройка компаса киблы",
