@@ -10,6 +10,7 @@ import android.net.Uri
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -17,13 +18,16 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
@@ -60,72 +64,91 @@ object QiblaInfo {
     private const val KAABA_LAT = 21.4225
     private const val KAABA_LON = 39.8262
 
-    val centralMosques = mapOf(
-        "nazran" to CentralMosque(
-            "Центральная соборная мечеть им. Магомед-Басира Оздоева",
-            "Ингушская ул., 18"
+    val mosquesByCity: Map<String, List<CentralMosque>> = mapOf(
+        "nazran" to listOf(
+            CentralMosque(
+                "Центральная соборная мечеть им. Магомед-Басира Оздоева",
+                "Ингушская ул., 18"
+            ),
+            CentralMosque(
+                "Соборная мечеть им. Дени-Шейха Арсанова",
+                "Центральный административный округ"
+            ),
+            CentralMosque("Соборная мечеть", "ул. Д. Могушкова, 37"),
+            CentralMosque("Мечеть им. Магомеда Хаджи Костоева", "ул. 1-я линия"),
+            CentralMosque("Мечеть", "ул. Магистральная, 3а")
         ),
-        "magas" to CentralMosque(
-            "Соборная мечеть «Сердце Кавказа»",
-            "ул. Мочко Базоркина, 10а (21-й микрорайон)"
+        "magas" to listOf(
+            CentralMosque(
+                "Соборная мечеть «Сердце Кавказа»",
+                "ул. Мочко Базоркина, 10а (21-й микрорайон)"
+            ),
+            CentralMosque("Мечеть", "ул. Кайсына Кулиева, 11")
         ),
-        "karabulak" to CentralMosque(
-            "Мечеть им. Магомеда-хаджи Тимурзиева (Джума-мечеть)",
-            "1-й микрорайон"
+        "karabulak" to listOf(
+            CentralMosque("Центральная мечеть", "ул. Зязикова, 38А"),
+            CentralMosque("Мечеть им. Магомеда-хаджи Тимурзиева", "1-й микрорайон"),
+            CentralMosque("Мечеть", "ул. Х. Сампиева, 1А"),
+            CentralMosque("Мечеть", "ул. Градусова, 179А"),
+            CentralMosque("Мечеть", "ул. Саида Чахкиева, 5")
         ),
-        "sunzha" to CentralMosque(
-            "Центральная мечеть",
-            "ул. Дружбы, 1А"
+        "sunzha" to listOf(
+            CentralMosque("Центральная мечеть", "ул. Дружбы, 1А"),
+            CentralMosque("Мечеть им. Кунта-Хаджи Кишиева", "ул. Победы"),
+            CentralMosque("Мечеть", "2-й Зелёный пер., 9"),
+            CentralMosque("Мечеть", "ул. Горбачёва, 14"),
+            CentralMosque("Мечеть", "ул. Суворова, 48")
         ),
-        "malgobek" to CentralMosque(
-            "Центральная соборная мечеть им. Пророка Мухаммада",
-            "ул. Коригова, 06"
+        "malgobek" to listOf(
+            CentralMosque(
+                "Центральная соборная мечеть им. Пророка Мухаммада",
+                "ул. Коригова, 06"
+            ),
+            CentralMosque("Мечеть", "Гвардейская ул."),
+            CentralMosque("Мечеть", "ул. Нурадилова, 78"),
+            CentralMosque("Мечеть", "ул. М.А. Оздоева, 46Г")
         ),
-        "grozny" to CentralMosque(
-            "Мечеть «Сердце Чечни» им. Ахмата Кадырова",
-            "проспект Хусейна Исаева, 90"
+        "grozny" to listOf(
+            CentralMosque("Мечеть «Сердце Чечни» им. Ахмата Кадырова", "проспект Хусейна Исаева, 90")
         ),
-        "makhachkala" to CentralMosque(
-            "Центральная Джума-мечеть",
-            "проспект Имама Шамиля, 31А"
+        "makhachkala" to listOf(
+            CentralMosque("Центральная Джума-мечеть", "проспект Имама Шамиля, 31А")
         ),
-        "nalchik" to CentralMosque(
-            "Республиканская соборная мечеть",
-            "проспект Шогенцукова, 41"
+        "nalchik" to listOf(
+            CentralMosque("Республиканская соборная мечеть", "проспект Шогенцукова, 41")
         ),
-        "vladikavkaz" to CentralMosque(
-            "Суннитская мечеть (мечеть Мухтарова)",
-            "ул. Коцоева, 62"
+        "vladikavkaz" to listOf(
+            CentralMosque("Суннитская мечеть (мечеть Мухтарова)", "ул. Коцоева, 62")
         ),
-        "moscow" to CentralMosque(
-            "Московская соборная мечеть",
-            "Выползов пер., 7"
+        "moscow" to listOf(
+            CentralMosque("Московская соборная мечеть", "Выползов пер., 7")
         ),
-        "spb" to CentralMosque(
-            "Санкт-Петербургская соборная мечеть",
-            "Кронверкский проспект, 7"
+        "spb" to listOf(
+            CentralMosque("Санкт-Петербургская соборная мечеть", "Кронверкский проспект, 7")
         ),
-        "kazan" to CentralMosque(
-            "Мечеть Кул-Шариф",
-            "территория Кремля, 13"
+        "kazan" to listOf(
+            CentralMosque("Мечеть Кул-Шариф", "территория Кремля, 13")
         ),
-        "ufa" to CentralMosque(
-            "Мечеть-медресе «Ляля-Тюльпан»",
-            "ул. Комарова, 5"
+        "ufa" to listOf(
+            CentralMosque("Мечеть-медресе «Ляля-Тюльпан»", "ул. Комарова, 5")
         ),
-        "ekb" to CentralMosque(
-            "Соборная мечеть «Мавлид»",
-            "Воронежский пер., 34"
+        "ekb" to listOf(
+            CentralMosque("Соборная мечеть «Мавлид»", "Воронежский пер., 34")
         ),
-        "novosibirsk" to CentralMosque(
-            "Соборная мечеть",
-            "ул. Красина, 58/1"
+        "novosibirsk" to listOf(
+            CentralMosque("Соборная мечеть", "ул. Красина, 58/1")
         ),
-        "tyumen" to CentralMosque(
-            "Тюменская соборная мечеть им. Умара ибн аль-Хаттаба",
-            "ул. Жданова, 9"
+        "tyumen" to listOf(
+            CentralMosque(
+                "Тюменская соборная мечеть им. Умара ибн аль-Хаттаба",
+                "ул. Жданова, 9"
+            )
         )
     )
+
+    fun mosques(cityId: String): List<CentralMosque> = mosquesByCity[cityId].orEmpty()
+
+    fun mosque(cityId: String): CentralMosque? = mosques(cityId).firstOrNull()
 
     fun qiblaBearing(latitude: Double, longitude: Double): Float {
         val lat1 = Math.toRadians(latitude)
@@ -286,6 +309,21 @@ private fun CompassDial(heading: Float?, qiblaBearing: Float) {
     }
 }
 
+private fun openMosqueRoute(context: Context, mosque: CentralMosque, city: PrayerCity) {
+    val query = Uri.encode("${mosque.name}, ${city.name}, ${mosque.address}")
+    val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$query"))
+    if (runCatching { context.startActivity(geo) }.isFailure) {
+        runCatching {
+            context.startActivity(
+                Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("https://maps.google.com/?q=$query")
+                )
+            )
+        }
+    }
+}
+
 @Composable
 fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
     val context = LocalContext.current
@@ -308,7 +346,13 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
         if (value < -180f) value += 360f
         value
     }
-    val mosque = QiblaInfo.centralMosques[city.id]
+    val mosques = QiblaInfo.mosques(city.id)
+    var selectedMosqueIndex by remember(city.id) {
+        val saved = prefs.getInt("mosque_${city.id}", 0)
+        mutableStateOf(saved.coerceIn(0, (mosques.size - 1).coerceAtLeast(0)))
+    }
+    var showMosquePicker by remember { mutableStateOf(false) }
+    val mosque = mosques.getOrNull(selectedMosqueIndex)
 
     Column(
         modifier = Modifier
@@ -410,7 +454,7 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
                     .padding(16.dp)
             ) {
                 Text(
-                    text = "ЦЕНТРАЛЬНАЯ МЕЧЕТЬ",
+                    text = "МЕЧЕТЬ ДЛЯ МАРШРУТА",
                     color = Gold.copy(alpha = 0.9f),
                     fontSize = 11.sp,
                     fontWeight = FontWeight.Bold,
@@ -430,30 +474,36 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
                     fontSize = 14.sp
                 )
                 Spacer(Modifier.height(10.dp))
-                Text(
-                    text = "Маршрут",
-                    color = AdamBackground,
-                    fontSize = 14.sp,
-                    fontWeight = FontWeight.SemiBold,
-                    modifier = Modifier
-                        .clip(RoundedCornerShape(50))
-                        .background(Gold)
-                        .clickable {
-                            val query = Uri.encode("${mosque.name}, ${city.name}, ${mosque.address}")
-                            val geo = Intent(Intent.ACTION_VIEW, Uri.parse("geo:0,0?q=$query"))
-                            if (runCatching { context.startActivity(geo) }.isFailure) {
-                                runCatching {
-                                    context.startActivity(
-                                        Intent(
-                                            Intent.ACTION_VIEW,
-                                            Uri.parse("https://maps.google.com/?q=$query")
-                                        )
-                                    )
-                                }
-                            }
-                        }
-                        .padding(horizontal = 16.dp, vertical = 9.dp)
-                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = "Маршрут",
+                        color = AdamBackground,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(50))
+                            .background(Gold)
+                            .clickable { openMosqueRoute(context, mosque, city) }
+                            .padding(horizontal = 16.dp, vertical = 9.dp)
+                    )
+                    if (mosques.size > 1) {
+                        Spacer(Modifier.padding(horizontal = 4.dp))
+                        Text(
+                            text = "Выбрать мечеть",
+                            color = Gold,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(50))
+                                .background(AdamBackground)
+                                .clickable { showMosquePicker = true }
+                                .padding(horizontal = 16.dp, vertical = 9.dp)
+                        )
+                    }
+                }
             }
         }
 
@@ -567,5 +617,62 @@ fun QiblaScreen(city: PrayerCity, onClose: () -> Unit) {
             fontSize = 12.sp
         )
         Spacer(Modifier.height(24.dp))
+    }
+
+    if (showMosquePicker) {
+        AlertDialog(
+            onDismissRequest = { showMosquePicker = false },
+            containerColor = AdamPanel,
+            titleContentColor = Gold,
+            textContentColor = AdamText,
+            title = { Text("Выберите мечеть") },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 420.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    mosques.forEachIndexed { index, item ->
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    selectedMosqueIndex = index
+                                    prefs.edit().putInt("mosque_${city.id}", index).apply()
+                                    showMosquePicker = false
+                                }
+                                .padding(horizontal = 6.dp, vertical = 10.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = item.name,
+                                    color = if (index == selectedMosqueIndex) Gold else AdamText,
+                                    fontSize = 14.sp
+                                )
+                                Text(
+                                    text = item.address,
+                                    color = AdamText.copy(alpha = 0.55f),
+                                    fontSize = 11.sp
+                                )
+                            }
+                            if (index == selectedMosqueIndex) {
+                                Text(
+                                    text = "✓",
+                                    color = Gold,
+                                    modifier = Modifier.padding(start = 6.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = { showMosquePicker = false }) {
+                    Text("Готово", color = Gold)
+                }
+            }
+        )
     }
 }
