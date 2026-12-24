@@ -622,7 +622,11 @@ private fun PrayerTab(
     offline: Boolean,
     onPickCity: () -> Unit
 ) {
-    Column(modifier = modifier.fillMaxWidth()) {
+    Column(
+        modifier = modifier
+            .fillMaxWidth()
+            .verticalScroll(rememberScrollState())
+    ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -882,12 +886,11 @@ private fun HadithOfDayCard() {
         Text(
             text = hadith,
             color = AdamText.copy(alpha = 0.9f),
-            fontSize = 13.sp,
-            maxLines = 3
+            fontSize = 13.sp
         )
         if (extra != null) {
             Spacer(Modifier.height(8.dp))
-            HadithExtraBlock(extra, maxArabicLines = 3, maxTranscriptionLines = 2)
+            HadithExtraBlock(extra)
         }
         Spacer(Modifier.height(4.dp))
         Text("Сахих аль-Бухари", color = AdamText.copy(alpha = 0.55f), fontSize = 11.sp)
@@ -1981,6 +1984,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Ещё больше дуа: 21 дуа из Корана и сунны",
         "Арабский текст и транскрипция дуа и зикра в хадисах",
         "Мусульманский календарь с праздниками и хадисами",
         "Транскрипция каждого дуа",
