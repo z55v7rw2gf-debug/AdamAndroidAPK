@@ -4,6 +4,7 @@ import android.content.ClipData
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.Paint
@@ -105,7 +106,7 @@ object StoryShare {
     }
 
     private fun shareStory(context: Context, blocks: List<Block>, fallbackText: String) {
-        val bitmap = drawStory(blocks)
+        val bitmap = drawStory(context, blocks)
         val dir = File(context.cacheDir, "stories").apply { mkdirs() }
         val file = File(dir, "adam_story_${System.currentTimeMillis()}.png")
         runCatching {
@@ -317,7 +318,25 @@ object StoryShare {
         canvas.drawRoundRect(panelRect, 48f, 48f, panelBorder)
     }
 
-    private fun drawHeader(canvas: Canvas) {
+    private var logoBitmap: Bitmap? = null
+
+    private fun loadLogo(context: Context): Bitmap? {
+        logoBitmap?.let { if (!it.isRecycled) return it }
+        return runCatching {
+            context.assets.open("yahya_logo.png").use { BitmapFactory.decodeStream(it) }
+        }.getOrNull()?.also { logoBitmap = it }
+    }
+
+    private fun drawHeader(canvas: Canvas, logo: Bitmap?) {
+        if (logo != null) {
+            val size = 300f
+            val left = (STORY_W - size) / 2f
+            val dst = RectF(left, 58f, left + size, 58f + size)
+            canvas.drawBitmap(logo, null, dst, Paint(Paint.ANTI_ALIAS_FLAG).apply { filterBitmap = true })
+            val tagline = paintText(22f, false, GOLD, 0.06f)
+            drawCentered(canvas, "намаз · хадисы · дуа · тасбих", 374f, tagline)
+            return
+        }
         drawMotif(canvas, 500f, 186f, 52f)
 
         val title = paintText(86f, true, GOLD, 0.16f)
@@ -336,11 +355,11 @@ object StoryShare {
         drawCentered(canvas, "@yahya.namaz", 1704f, handle)
     }
 
-    private fun drawStory(blocks: List<Block>): Bitmap {
+    private fun drawStory(context: Context, blocks: List<Block>): Bitmap {
         val bitmap = Bitmap.createBitmap(STORY_W, STORY_H, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         drawBackground(canvas)
-        drawHeader(canvas)
+        drawHeader(canvas, loadLogo(context))
 
         val available = CONTENT_BOTTOM - CONTENT_TOP
         var scale = 1.0f
