@@ -1018,6 +1018,18 @@ private fun HadithsTab(
     }
 }
 
+private fun speakHadithText(context: Context, hadith: String, extra: HadithExtra?) {
+    val speech = buildString {
+        append(hadith)
+        val transcription = extra?.transcription
+        if (!transcription.isNullOrBlank()) {
+            append(". ")
+            append(transcription)
+        }
+    }
+    AdamSpeech.speak(context, speech)
+}
+
 @Composable
 private fun HadithCard(
     hadith: String,
@@ -1057,15 +1069,11 @@ private fun HadithCard(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .clickable {
-                        val speech = buildString {
-                            append(hadith)
-                            val transcription = extra?.transcription
-                            if (!transcription.isNullOrBlank()) {
-                                append(". ")
-                                append(transcription)
-                            }
+                        AdamSpeech.stop()
+                        val started = QuranAudio.play(context, extra?.note.orEmpty()) {
+                            speakHadithText(context, hadith, extra)
                         }
-                        AdamSpeech.speak(context, speech)
+                        if (!started) speakHadithText(context, hadith, extra)
                     }
                     .padding(horizontal = 8.dp, vertical = 5.dp)
             )
@@ -1328,6 +1336,17 @@ private fun DuaTab(
     }
 }
 
+private fun speakDuaText(context: Context, dua: Dua) {
+    val speech = buildString {
+        if (dua.transcription.isNotBlank()) append(dua.transcription)
+        if (dua.translation.isNotBlank()) {
+            if (isNotEmpty()) append(". ")
+            append(dua.translation)
+        }
+    }
+    AdamSpeech.speak(context, speech)
+}
+
 @Composable
 private fun DuaCard(
     dua: Dua,
@@ -1408,14 +1427,11 @@ private fun DuaCard(
                 modifier = Modifier
                     .clip(RoundedCornerShape(50))
                     .clickable {
-                        val speech = buildString {
-                            if (dua.transcription.isNotBlank()) append(dua.transcription)
-                            if (dua.translation.isNotBlank()) {
-                                if (isNotEmpty()) append(". ")
-                                append(dua.translation)
-                            }
+                        AdamSpeech.stop()
+                        val started = QuranAudio.play(context, dua.source) {
+                            speakDuaText(context, dua)
                         }
-                        AdamSpeech.speak(context, speech)
+                        if (!started) speakDuaText(context, dua)
                     }
                     .padding(horizontal = 8.dp, vertical = 5.dp)
             )
@@ -2386,6 +2402,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Виджет с ближайшим намазом и хадисом дня",
         "Кнопка «Маршрут» до центральной мечети",
         "Прослушивание дуа и хадисов вслух",
+        "Чтение аятов голосом шейха Мишари Аль-Афаси",
         "Кибла: компас и центральная мечеть",
         "Мусульманский календарь с праздниками",
         "Хадисы и избранное",
@@ -2399,6 +2416,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Мужской голос озвучки хадисов и дуа, аяты читает шейх Мишари Аль-Афаси",
         "Определение города по геолокации, свои мечети и больше мечетей в городах",
         "Кнопка «Помощь Безликим» на экране «Поддержать» и в настройках",
         "Виджеты 2×2: обратный отсчёт до намаза и тасбих, экспорт и импорт данных",
