@@ -5,6 +5,7 @@ on:
     paths:
       - icon.svg
       - avatar.svg
+      - logo.svg
       - .github/workflows/icon.yml
   workflow_dispatch:
 
@@ -25,19 +26,20 @@ jobs:
 
       - name: Render PNG sizes
         run: |
-          mkdir -p icons avatars
+          mkdir -p icons avatars logos
           for size in 1024 192 144 96 72 48; do
             rsvg-convert --width $size --height $size icon.svg -o icons/icon-$size.png
           done
           rsvg-convert --width 1024 --height 1024 avatar.svg -o avatars/avatar-1024.png
           rsvg-convert --width 512 --height 512 avatar.svg -o avatars/avatar-512.png
+          rsvg-convert --width 1024 --height 1024 logo.svg -o logos/yahya-logo-1024.png
 
       - name: Commit icons
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add icons avatars
+          git add icons avatars logos
           if ! git diff --cached --quiet; then
-            git commit -m "Render app icon and avatar [skip ci]"
+            git commit -m "Render app icon, avatar and logo [skip ci]"
             git push origin HEAD:main
           fi
