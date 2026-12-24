@@ -34,10 +34,10 @@ object StoryShare {
     private const val CONTENT_TOP = 702f
     private const val CONTENT_BOTTOM = 1598f
 
-    private const val GOLD = Color.rgb(233, 195, 117)
-    private const val TEXT_COLOR = Color.rgb(244, 241, 234)
-    private const val SOFT_TEXT = Color.rgb(228, 224, 214)
-    private const val MUTED_TEXT = Color.rgb(155, 158, 150)
+    private val GOLD = Color.rgb(233, 195, 117)
+    private val TEXT_COLOR = Color.rgb(244, 241, 234)
+    private val SOFT_TEXT = Color.rgb(228, 224, 214)
+    private val MUTED_TEXT = Color.rgb(155, 158, 150)
 
     private sealed class Block {
         data class Label(val text: String) : Block()
