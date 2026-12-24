@@ -836,7 +836,7 @@ private fun HadithExtraBlock(
         Text(
             text = extra.note.uppercase(),
             color = Gold.copy(alpha = 0.9f),
-            fontSize = 10.sp,
+            fontSize = 11.sp,
             fontWeight = FontWeight.Bold,
             letterSpacing = 1.5.sp
         )
@@ -844,7 +844,7 @@ private fun HadithExtraBlock(
         Text(
             text = extra.arabic,
             color = AdamText.copy(alpha = 0.95f),
-            fontSize = 18.sp,
+            fontSize = 24.sp,
             textAlign = TextAlign.End,
             maxLines = maxArabicLines,
             overflow = TextOverflow.Ellipsis,
@@ -854,7 +854,7 @@ private fun HadithExtraBlock(
         Text(
             text = extra.transcription,
             color = AdamText.copy(alpha = 0.85f),
-            fontSize = 13.sp,
+            fontSize = 15.sp,
             maxLines = maxTranscriptionLines,
             overflow = TextOverflow.Ellipsis
         )
@@ -886,7 +886,7 @@ private fun HadithOfDayCard() {
         Text(
             text = hadith,
             color = AdamText.copy(alpha = 0.9f),
-            fontSize = 13.sp
+            fontSize = 16.sp
         )
         if (extra != null) {
             Spacer(Modifier.height(8.dp))
@@ -931,7 +931,7 @@ private fun HadithCard(
             .background(AdamPanel)
             .padding(14.dp)
     ) {
-        Text(text = hadith, color = AdamText.copy(alpha = 0.9f), fontSize = 13.sp)
+        Text(text = hadith, color = AdamText.copy(alpha = 0.9f), fontSize = 17.sp)
         if (extra != null) {
             Spacer(Modifier.height(8.dp))
             HadithExtraBlock(extra)
@@ -1224,7 +1224,7 @@ private fun DuaCard(
         Text(
             text = dua.arabic,
             color = AdamText.copy(alpha = 0.95f),
-            fontSize = 18.sp,
+            fontSize = 24.sp,
             textAlign = TextAlign.End,
             modifier = Modifier.fillMaxWidth()
         )
@@ -1242,7 +1242,7 @@ private fun DuaCard(
                 Text(
                     text = dua.transcription,
                     color = AdamText.copy(alpha = 0.88f),
-                    fontSize = 14.sp
+                    fontSize = 16.sp
                 )
             } else {
                 Text(
@@ -1263,7 +1263,7 @@ private fun DuaCard(
         Text(
             text = dua.translation,
             color = AdamText.copy(alpha = 0.88f),
-            fontSize = 13.sp
+            fontSize = 15.sp
         )
         Spacer(Modifier.height(8.dp))
         Row(
@@ -1980,6 +1980,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Крупнее шрифт хадисов и аятов",
         "Сторис для Инстаграма с дуа и хадисами",
         "Ещё больше дуа: 21 дуа из Корана и сунны",
         "Арабский текст и транскрипция дуа и зикра в хадисах",

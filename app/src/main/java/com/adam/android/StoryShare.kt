@@ -27,12 +27,12 @@ object StoryShare {
     private const val STORY_H = 1920
     private const val PANEL_LEFT = 48f
     private const val PANEL_RIGHT = STORY_W - 48f
-    private const val PANEL_TOP = 650f
-    private const val PANEL_BOTTOM = 1650f
-    private const val CONTENT_LEFT = 102f
-    private const val CONTENT_WIDTH = STORY_W - 204
-    private const val CONTENT_TOP = 702f
-    private const val CONTENT_BOTTOM = 1598f
+    private const val PANEL_TOP = 470f
+    private const val PANEL_BOTTOM = 1680f
+    private const val CONTENT_LEFT = 92f
+    private const val CONTENT_WIDTH = STORY_W - 184
+    private const val CONTENT_TOP = 522f
+    private const val CONTENT_BOTTOM = 1628f
 
     private val GOLD = Color.rgb(233, 195, 117)
     private val TEXT_COLOR = Color.rgb(244, 241, 234)
@@ -301,22 +301,22 @@ object StoryShare {
     }
 
     private fun drawHeader(canvas: Canvas) {
-        drawMotif(canvas, 500f, 262f, 70f)
+        drawMotif(canvas, 500f, 186f, 52f)
 
-        val title = paintText(104f, true, GOLD, 0.16f)
+        val title = paintText(86f, true, GOLD, 0.16f)
         title.typeface = Typeface.create("serif", Typeface.BOLD)
-        drawCentered(canvas, "АДАМ", 376f, title)
+        drawCentered(canvas, "АДАМ", 254f, title)
 
-        val subtitle = paintText(30f, true, Color.rgb(214, 210, 200), 0.1f)
-        drawCentered(canvas, "МУСУЛЬМАНСКИЙ ПОМОЩНИК", 504f, subtitle)
+        val subtitle = paintText(25f, true, Color.rgb(214, 210, 200), 0.1f)
+        drawCentered(canvas, "МУСУЛЬМАНСКИЙ ПОМОЩНИК", 350f, subtitle)
 
-        val tagline = paintText(26f, false, GOLD, 0.06f)
-        drawCentered(canvas, "намаз · хадисы · дуа · тасбих", 558f, tagline)
+        val tagline = paintText(22f, false, GOLD, 0.06f)
+        drawCentered(canvas, "намаз · хадисы · дуа · тасбих", 392f, tagline)
     }
 
     private fun drawFooter(canvas: Canvas) {
-        val handle = paintText(30f, true, GOLD, 0.06f)
-        drawCentered(canvas, "@adam.namaz", 1702f, handle)
+        val handle = paintText(28f, true, GOLD, 0.06f)
+        drawCentered(canvas, "@adam.namaz", 1704f, handle)
     }
 
     private fun drawStory(blocks: List<Block>): Bitmap {
