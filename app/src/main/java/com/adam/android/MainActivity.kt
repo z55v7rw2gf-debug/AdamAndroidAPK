@@ -70,6 +70,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
@@ -143,6 +144,12 @@ data class Dua(
     val transcription: String,
     val translation: String,
     val source: String
+)
+
+data class HadithExtra(
+    val note: String,
+    val arabic: String,
+    val transcription: String
 )
 
 // MARK: - Data
@@ -730,6 +737,35 @@ private fun rememberHadiths(): List<String> {
 }
 
 @Composable
+private fun rememberHadithExtras(): Map<Int, HadithExtra> {
+    val context = LocalContext.current
+    return remember {
+        runCatching {
+            val text = context.assets.open("hadith_extras.json")
+                .bufferedReader()
+                .use { it.readText() }
+            val array = JSONArray(text)
+            List(array.length()) { index -> array.getJSONObject(index) }
+                .mapNotNull { item ->
+                    val index = item.optInt("index", -1)
+                    val arabic = item.optString("arabic")
+                    val transcription = item.optString("transcription")
+                    if (index < 0 || arabic.isBlank() || transcription.isBlank()) {
+                        null
+                    } else {
+                        index to HadithExtra(
+                            note = item.optString("note").ifBlank { "Дуа" },
+                            arabic = arabic,
+                            transcription = transcription
+                        )
+                    }
+                }
+                .toMap()
+        }.getOrDefault(emptyMap())
+    }
+}
+
+@Composable
 private fun rememberDuas(): List<Dua> {
     val context = LocalContext.current
     return remember {
@@ -781,11 +817,54 @@ private fun rememberSponsors(): List<Sponsor> {
 }
 
 @Composable
+private fun HadithExtraBlock(
+    extra: HadithExtra,
+    maxArabicLines: Int = Int.MAX_VALUE,
+    maxTranscriptionLines: Int = Int.MAX_VALUE
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(14.dp))
+            .background(AdamBackground)
+            .padding(10.dp)
+    ) {
+        Text(
+            text = extra.note.uppercase(),
+            color = Gold.copy(alpha = 0.9f),
+            fontSize = 10.sp,
+            fontWeight = FontWeight.Bold,
+            letterSpacing = 1.5.sp
+        )
+        Spacer(Modifier.height(4.dp))
+        Text(
+            text = extra.arabic,
+            color = AdamText.copy(alpha = 0.95f),
+            fontSize = 18.sp,
+            textAlign = TextAlign.End,
+            maxLines = maxArabicLines,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.fillMaxWidth()
+        )
+        Spacer(Modifier.height(6.dp))
+        Text(
+            text = extra.transcription,
+            color = AdamText.copy(alpha = 0.85f),
+            fontSize = 13.sp,
+            maxLines = maxTranscriptionLines,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
+@Composable
 private fun HadithOfDayCard() {
     val hadiths = rememberHadiths()
+    val extras = rememberHadithExtras()
     if (hadiths.isEmpty()) return
     val index = (LocalDate.now().dayOfYear - 1).rem(hadiths.size)
     val hadith = hadiths[index]
+    val extra = extras[index]
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -806,6 +885,10 @@ private fun HadithOfDayCard() {
             fontSize = 13.sp,
             maxLines = 3
         )
+        if (extra != null) {
+            Spacer(Modifier.height(8.dp))
+            HadithExtraBlock(extra, maxArabicLines = 3, maxTranscriptionLines = 2)
+        }
         Spacer(Modifier.height(4.dp))
         Text("Сахих аль-Бухари", color = AdamText.copy(alpha = 0.55f), fontSize = 11.sp)
     }
@@ -818,19 +901,25 @@ private fun HadithsTab(
     onToggleFavorite: (Int) -> Unit
 ) {
     val hadiths = rememberHadiths()
+    val extras = rememberHadithExtras()
     LazyColumn(
         modifier = modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(10.dp)
     ) {
         itemsIndexed(hadiths) { index, hadith ->
-            HadithCard(hadith, index in favorites) { onToggleFavorite(index) }
+            HadithCard(hadith, extras[index], index in favorites) { onToggleFavorite(index) }
         }
         item { Spacer(Modifier.height(10.dp)) }
     }
 }
 
 @Composable
-private fun HadithCard(hadith: String, isFavorite: Boolean, onToggleFavorite: () -> Unit) {
+private fun HadithCard(
+    hadith: String,
+    extra: HadithExtra?,
+    isFavorite: Boolean,
+    onToggleFavorite: () -> Unit
+) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -839,6 +928,10 @@ private fun HadithCard(hadith: String, isFavorite: Boolean, onToggleFavorite: ()
             .padding(14.dp)
     ) {
         Text(text = hadith, color = AdamText.copy(alpha = 0.9f), fontSize = 13.sp)
+        if (extra != null) {
+            Spacer(Modifier.height(8.dp))
+            HadithExtraBlock(extra)
+        }
         Spacer(Modifier.height(6.dp))
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -870,6 +963,7 @@ private fun FavoritesScreen(
     onClose: () -> Unit
 ) {
     val hadiths = rememberHadiths()
+    val extras = rememberHadithExtras()
     var query by remember { mutableStateOf("") }
     Column(
         modifier = Modifier
@@ -955,8 +1049,14 @@ private fun FavoritesScreen(
         val filtered = if (words.isEmpty()) {
             selected
         } else {
-            selected.filter { (_, hadith) ->
-                val text = hadith.lowercase().replace("ё", "е")
+            selected.filter { (index, hadith) ->
+                val extra = extras[index]
+                val extraText = if (extra != null) {
+                    "${extra.note} ${extra.arabic} ${extra.transcription}"
+                } else {
+                    ""
+                }
+                val text = "$hadith $extraText".lowercase().replace("ё", "е")
                 val source = "Сахих аль-Бухари".lowercase().replace("ё", "е")
                 val haystack = "$text $source"
                 words.all { haystack.contains(it) }
@@ -985,7 +1085,7 @@ private fun FavoritesScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 items(filtered) { (index, hadith) ->
-                    HadithCard(hadith, true) { onToggleFavorite(index) }
+                    HadithCard(hadith, extras[index], true) { onToggleFavorite(index) }
                 }
                 item { Spacer(Modifier.height(10.dp)) }
             }
@@ -1873,6 +1973,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Напоминание о суре «Аль-Кахф» по пятницам",
         "Мусульманский календарь с праздниками",
         "Хадисы и избранное",
+        "Дуа и зикр в хадисах с транскрипцией",
         "Дуа из Корана и сунны с транскрипцией",
         "Тасбих",
         "Поддержка через СБП",
@@ -1880,6 +1981,7 @@ private fun AboutScreen(onClose: () -> Unit) {
         "Настройки"
     )
     val changes = listOf(
+        "Арабский текст и транскрипция дуа и зикра в хадисах",
         "Мусульманский календарь с праздниками и хадисами",
         "Транскрипция каждого дуа",
         "Больше хадисов",
